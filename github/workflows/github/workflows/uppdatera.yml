@@ -1,0 +1,61 @@
+name: Uppdatera screener
+
+on:
+  schedule:
+    # 17:08 UTC = 18:08 svensk vintertid (19:08 sommartid), måndag–fredag
+    - cron: "8 17 * * 1-5"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: screener
+  cancel-in-progress: false
+
+jobs:
+  bygg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installera paket
+        run: pip install --upgrade yfinance pandas requests
+
+      - name: Hämta sparad bolagsinfo (cache)
+        uses: actions/cache@v4
+        with:
+          path: fund_cache.json
+          key: fund-cache-${{ github.run_id }}
+          restore-keys: fund-cache-
+
+      - name: Hämta data från Yahoo, FRED och FI
+        run: python hamta_data.py
+
+      - name: Bygg sidan
+        run: |
+          mkdir -p _site
+          cp index.html screener_data.json _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  publicera:
+    needs: bygg
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
