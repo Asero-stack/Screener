@@ -9,7 +9,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -28,6 +28,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       - name: Installera paket
         run: pip install --upgrade yfinance pandas requests
 
@@ -41,10 +45,19 @@ jobs:
       - name: Hämta data från Yahoo, FRED och FI
         run: python hamta_data.py
 
+      - name: Spara veckans köplista (pappershandel)
+        run: |
+          node paper.js
+          git config user.name "screener-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add paper_log.json
+          git diff --cached --quiet || (git commit -m "Pappershandel $(date +%F)" && git pull --rebase && git push)
+
       - name: Bygg sidan
         run: |
           mkdir -p _site
-          cp index.html screener_data.json _site/
+          cp index.html screener_data.json paper_log.json _site/
+          cp backtest_results.json _site/ 2>/dev/null || true
 
       - uses: actions/upload-pages-artifact@v3
         with:
