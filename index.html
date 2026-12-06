@@ -70,6 +70,7 @@ nav{display:flex;gap:0;border-bottom:2px solid var(--ink);overflow-x:auto;margin
   <nav role="tablist">
     <button class="tab" role="tab" data-v="lista">Screener</button>
     <button class="tab" role="tab" data-v="bolag">Bolag</button>
+    <button class="tab" role="tab" data-v="resultat">Resultat</button>
     <button class="tab" role="tab" data-v="forklaring">Så fungerar det</button>
     <button class="tab" role="tab" data-v="installningar">Inställningar</button>
     <button class="tab" role="tab" data-v="data">Hämta data</button>
@@ -224,6 +225,28 @@ svg text{font:12px Archivo,sans-serif;fill:var(--mut);paint-order:stroke;stroke:
     <li>M4 Optimerad finns inte på sidan, eftersom den kräver en full backtest för att räkna vikter.</li>
     <li>Det här är ett hjälpmedel, inte investeringsrådgivning.</li>
   </ul>
+</section>
+
+<style>
+.res h2{font-size:30px;line-height:1.1;margin:8px 0 6px}
+.res .lead{color:var(--mut);max-width:75ch;margin:0 0 14px}
+.rsel{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin:10px 0}
+.rsel select{min-height:44px;border:1.5px solid var(--line);background:var(--bg);padding:8px;max-width:100%}
+.rt td.pos{color:var(--grn);font-weight:700}.rt td.neg{color:var(--red);font-weight:700}
+.rt td,.rt th{cursor:default}
+.rt td.n{white-space:nowrap}
+.lg{display:flex;gap:18px;font-size:14px;color:var(--mut);margin-top:6px}.lg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.cave{font-size:14px;color:var(--mut);max-width:80ch}
+.sep{border:0;border-top:2px solid var(--ink);margin:36px 0 20px}
+</style>
+<section class="band view res" id="v-resultat">
+  <h2 class="wide">Backtest 2010 till idag</h2>
+  <p class="lead">Screenerns regler spelade vecka för vecka med samma poängmotor som sidan: betyg varje fredag, köp på måndagens öppning, högst 20 lika stora innehav, sälj vid betyg ≤ 2, bekräftat SMA90-brott eller trailing stop. Courtage, spread och växling är inräknade.</p>
+  <div id="bt"></div>
+  <hr class="sep">
+  <h2 class="wide">Pappershandel framåt</h2>
+  <p class="lead">Varje vecka sparas fredagens köplista automatiskt. Här följs hur de bolagen sedan gick jämfört med snittet av alla bolag. Det här är det ärligaste testet: inget kan räknas om i efterhand.</p>
+  <div id="paper"></div>
 </section>
 
 <style>
@@ -680,7 +703,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 // ===== Poängmotor för nordisk aktiescreening =====
 const Engine = (() => {
   const DEFAULTS = {
-    METHOD: "M3", MIN_MCAP_SEK: 0, SMA_TREND: 90, SMA_CONFIRM_DAYS: 3, SMA_CONFIRM_BUFFER: 0.01,
+    METHOD: "M3", MIN_MCAP_SEK: 0, MAX_MCAP_SEK: 0, SMA_TREND: 90, SMA_CONFIRM_DAYS: 3, SMA_CONFIRM_BUFFER: 0.01,
     SMA_RISE: 0.01, RSI_LEN: 14, RSI_MODE: "mom12_1", SR_LOOKBACK: 250, PIVOT_K: 5, ATR_LEN: 14,
     DIST_K: 2.1, REPORT_LAG_Q: 45, REPORT_LAG_Y: 75, USE_REPORT_DATES: true, INSIDER_WINDOW_DAYS: 180,
     MACRO_PUB_LAG_MONTHS: 2, MACRO_PHASE: "auto", GRADE_CUTS: [2.0, 2.6, 3.2, 3.7], BUY_GRADE: 4, SELL_GRADE: 2,
@@ -946,6 +969,7 @@ const Engine = (() => {
       const toSek = s.mcap_sek && s.mcap ? s.mcap_sek / s.mcap : 1;
       const mcapSek = mcapT != null ? mcapT * toSek : null;
       if (cfg.MIN_MCAP_SEK > 0 && (mcapSek == null || mcapSek < cfg.MIN_MCAP_SEK)) continue;
+      if (cfg.MAX_MCAP_SEK > 0 && (mcapSek == null || mcapSek >= cfg.MAX_MCAP_SEK)) continue;
       const r = { s, k, ds, price: s.c[k], mcapSek, hist: k + 1 };
       r.tech = techScores(s, k, cfg);
       r.beta = lowbetaRaw(s, k, ctx);
@@ -1065,7 +1089,7 @@ const Engine = (() => {
     return { version: 1, generated: dates[nD - 1] + " 18:08", source: "exempel", dates, macro, stocks };
   }
 
-  return { DEFAULTS, PHASES, SECTOR_TABLE, YAHOO_SECTOR, BUYISH, prepare, run, evaluate, warnings, demo, macroAt, fmt };
+  return { dnum, lastLE, DEFAULTS, PHASES, SECTOR_TABLE, YAHOO_SECTOR, BUYISH, prepare, run, evaluate, warnings, demo, macroAt, fmt };
 })();
 if (typeof module !== "undefined") module.exports = Engine;
 
@@ -1101,7 +1125,7 @@ function compute() {
   const secs = [...new Set(res.rows.map(r => r.s.sector || "Okänd"))].sort();
   $("#fSec").innerHTML = '<option value="">Alla</option>' + secs.map(s => `<option>${esc(s)}</option>`).join("");
   $("#pickSel").innerHTML = res.rows.slice().sort((a, b) => a.s.n.localeCompare(b.s.n, "sv")).map(r => `<option value="${esc(r.s.t)}">${esc(r.s.n)} (${esc(r.s.t)})</option>`).join("");
-  renderTop(); renderList(); renderBolag();
+  renderTop(); renderList(); renderBolag(); if (location.hash === "#resultat") renderResults();
 }
 
 // ---------- topp: status, nyckeltal, varningar
@@ -1242,11 +1266,91 @@ function applySettings() {
   if (ctx) compute(); renderSettings(); $("#setMsg").textContent = "Omräknat " + new Date().toLocaleTimeString("sv-SE");
 }
 
+// ---------- resultat: backtest och pappershandel
+let BT = null, PAPER = null, btRun = "standard-alla", btRO = null, paperFresh = false;
+const P = (x, d = 1) => x == null || !isFinite(x) ? "–" : (x >= 0 ? "+" : "") + F(x * 100, d) + " %";
+const pc = x => x == null || !isFinite(x) ? "" : x >= 0 ? "pos" : "neg";
+async function loadResults() {
+  const get = async f => { try { const r = await fetch(f, { cache: "no-cache" }); return r.ok ? await r.json() : null; } catch (e) { return null; } };
+  [BT, PAPER] = await Promise.all([get("backtest_results.json"), get("paper_log.json")]);
+  if (!location.hash.includes("resultat")) return; renderResults();
+}
+function renderResults() {
+  const bt = $("#bt");
+  if (!BT) bt.innerHTML = `<p class="empty">Ingen backtest har körts än. Gå till repot på GitHub → <b>Actions</b> → <b>Backtest</b> → <b>Run workflow</b>. Det tar 30–60 minuter, sedan dyker resultatet upp här.</p>`;
+  else {
+    const run = BT.runs.find(r => r.id === btRun) || BT.runs[0]; btRun = run.id;
+    const row = (lbl, s) => `<tr><td><b>${lbl}</b></td>${["full", "is", "oos"].map(p => { const x = s[p]; return x ? `<td class="n">${P(x.cagr)}</td><td class="n">${F(x.sharpe, 2)}</td><td class="n">${P(x.maxdd, 0)}</td>` : '<td class="n">–</td><td class="n">–</td><td class="n">–</td>'; }).join("")}</tr>`;
+    const f = run.strat.full, b = run.bench.full;
+    bt.innerHTML = `<div class="rsel"><div><label for="btSel" style="font-size:13px;color:var(--mut);display:block">Variant</label><select id="btSel">${BT.runs.map(r => `<option value="${esc(r.id)}" ${r.id === run.id ? "selected" : ""}>${esc(r.cfg)} · ${esc(r.uni)}</option>`).join("")}</select></div></div>
+      <div class="kpis"><div class="kpi"><b class="wide">${P(f && f.cagr)}</b><span>Per år, strategi (index ${P(b && b.cagr)})</span></div>
+        <div class="kpi"><b class="wide">${F(f && f.sharpe, 2)}</b><span>Sharpe (index ${F(b && b.sharpe, 2)})</span></div>
+        <div class="kpi"><b class="wide">${P(f && f.maxdd, 0)}</b><span>Största fall (index ${P(b && b.maxdd, 0)})</span></div>
+        <div class="kpi"><b class="wide">${P(run.costPerYear, 1).replace("+", "")}</b><span>Kostnader per år av kapitalet</span></div></div>
+      <div class="fig" style="height:300px"><svg id="btChart" role="img" aria-label="Kapitalutveckling strategi mot index"></svg></div>
+      <div class="lg"><span><i style="background:var(--red)"></i>Strategi</span><span><i style="background:var(--mut)"></i>Likaviktat index, samma bolag</span><span>Logaritmisk skala, start 500 000 kr</span></div>
+      <div class="scroll" style="margin-top:16px"><table class="rt"><thead><tr><th></th><th class="n" colspan="3">Hela perioden</th><th class="n" colspan="3">2010–2018</th><th class="n" colspan="3">2019–idag</th></tr>
+        <tr><th></th>${"<th class='n'>Per år</th><th class='n'>Sharpe</th><th class='n'>Maxfall</th>".repeat(3)}</tr></thead><tbody>${row("Strategi", run.strat)}${row("Index", run.bench)}</tbody></table></div>
+      <p class="status">Avslutade affärer: ${run.trades.all ? `${run.trades.all.n} st, ${F(run.trades.all.win * 100, 0)} % med vinst, snitt ${P(run.trades.all.avg)} per affär, innehavstid i snitt ${F(run.trades.all.days, 0)} handelsdagar` : "–"}.</p>
+      <h3>Alla varianter (2019–idag)</h3>
+      <div class="scroll"><table class="rt"><thead><tr><th>Variant</th><th>Bolag</th><th class="n">Per år</th><th class="n">Index</th><th class="n">Över index</th><th class="n">Sharpe</th><th class="n">Maxfall</th><th class="n">Kostn./år</th></tr></thead><tbody>
+        ${BT.runs.map(r => { const s = r.strat.oos, x = r.bench.oos; const ex = s && x ? s.cagr - x.cagr : null; return `<tr><td>${esc(r.cfg)}</td><td>${esc(r.uni)}</td><td class="n">${P(s && s.cagr)}</td><td class="n">${P(x && x.cagr)}</td><td class="n ${pc(ex)}">${P(ex)}</td><td class="n">${F(s && s.sharpe, 2)}</td><td class="n">${P(s && s.maxdd, 0)}</td><td class="n">${P(r.costPerYear).replace("+", "")}</td></tr>`; }).join("")}</tbody></table></div>
+      <h3>Så pålitligt är det</h3>
+      <ul class="cave">
+        <li><b>Överlevnadsbias:</b> bara bolag som finns i dag är med. Konkurser och avnoteringar saknas, vilket gör både strategi och index för bra, mest för småbolag. Jämför därför främst kolumnen <i>Över index</i>.</li>
+        <li><b>Fundamenta och värdering är neutrala (3) före ca ${esc(String(+BT.dataTo.slice(0, 4) - 4))}</b>, eftersom Yahoo bara har cirka 4 års rapporter. Varianten <i>Bara teknik, makro och låg beta</i> är därför den ärligaste för hela perioden.</li>
+        <li><b>Kostnader är uppskattade:</b> ${esc(BT.assumptions.spread)}; ${esc(BT.assumptions.fx)}; ${esc(BT.assumptions.courtage)}.</li>
+        <li><b>Valutarörelser ignoreras</b> för norska aktier, och historiskt börsvärde räknas med dagens antal aktier.</li>
+        <li>Räkna med att framtiden blir sämre än backtesten. En tumregel är att dra av en tredjedel till hälften av Sharpe-värdet.</li>
+      </ul>
+      <p class="status">Data ${esc(BT.dataFrom)}–${esc(BT.dataTo)}, ${BT.stocks} bolag, körd ${esc(BT.generated)} (UTC). Körs om automatiskt den 1:a varje månad.</p>`;
+    $("#btSel").onchange = e => { btRun = e.target.value; renderResults(); };
+    drawBt(run);
+  }
+  renderPaper();
+}
+function drawBt(run) {
+  const svg = $("#btChart"); if (!svg) return; if (btRO) btRO.disconnect();
+  const draw = () => { const W = svg.clientWidth, H = svg.clientHeight; if (!W) return; const w = run.weekly; if (w.length < 2) return;
+    const vals = w.flatMap(x => [x[1], x[2]]).filter(v => v > 0), lo = Math.log(Math.min(...vals)) - 0.05, hi = Math.log(Math.max(...vals)) + 0.05;
+    const L = 8, R = W < 520 ? 70 : 96, T = 10, B = 24, x = i => L + i / (w.length - 1) * (W - L - R), y = v => T + (hi - Math.log(v)) / (hi - lo) * (H - T - B);
+    const line = j => w.map((p, i) => `${x(i).toFixed(1)},${y(p[j]).toFixed(1)}`).join(" ");
+    const yrs = []; for (let i = 1; i < w.length; i++) if (w[i][0].slice(0, 4) !== w[i - 1][0].slice(0, 4)) yrs.push([i, w[i][0].slice(0, 4)]);
+    const step = W < 520 ? 4 : 2; const ticks = [250e3, 500e3, 1e6, 2e6, 4e6, 8e6, 16e6, 32e6].filter(v => Math.log(v) > lo && Math.log(v) < hi);
+    const fk = v => v >= 1e6 ? F(v / 1e6, 0) + " Mkr" : F(v / 1e3, 0) + " tkr";
+    const lab = [[y(w[w.length - 1][1]), "var(--red)", fk(w[w.length - 1][1])], [y(w[w.length - 1][2]), "var(--mut)", fk(w[w.length - 1][2])]].sort((a, b) => a[0] - b[0]); if (lab[1][0] - lab[0][0] < 15) lab[1][0] = lab[0][0] + 15;
+    svg.innerHTML = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L + 2}" y="${y(v) - 4}">${fk(v)}</text>`).join("")
+      + yrs.filter((_, i) => i % step === 0).map(([i, yr]) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${yr}</text>`).join("")
+      + `<polyline points="${line(2)}" fill="none" stroke="var(--mut)" stroke-width="1.6"/><polyline points="${line(1)}" fill="none" stroke="var(--red)" stroke-width="2.2"/>`
+      + lab.map(([yy, c, t]) => `<text x="${W - R + 6}" y="${yy + 4}" style="fill:${c};font-weight:700">${t}</text>`).join(""); };
+  btRO = new ResizeObserver(draw); btRO.observe(svg);
+}
+function renderPaper() {
+  const el = $("#paper");
+  if (!PAPER || !PAPER.length) { el.innerHTML = `<p class="empty">Inga veckor sparade än. Den första köplistan sparas automatiskt vid nästa dagliga körning, och efter några veckor syns de första resultaten här.</p>`; return; }
+  if (!ctx || isDemo) { el.innerHTML = `<p class="empty">${PAPER.length} veckor sparade. Resultaten räknas mot dagens kurser när riktig data är inläst.</p>`; return; }
+  const byT = new Map(ctx.stocks.map(s => [s.t, s])), last = ctx.D.length - 1;
+  const retAt = (t, base, ds, h) => { const s = byT.get(t); if (!s || !(base > 0)) return null; const T0 = Engine.lastLE(ctx.D, ds); if (T0 < 0) return null; const k0 = Engine.lastLE(s.gi, T0); if (k0 < 0) return null;
+    const k = h == null ? s.c.length - 1 : k0 + h; if (k >= s.c.length || (h != null && s.gi[k] > last)) return null; return s.c[k] / base - 1; };
+  const avg = a => { const v = a.filter(x => x != null && isFinite(x)); return v.length ? v.reduce((p, x) => p + x, 0) / v.length : null; };
+  const H = [["1 v", 5], ["4 v", 20], ["13 v", 65], ["Idag", null]];
+  const coh = PAPER.map(e => { const picks = e.picks.filter(p => p.sig === "KÖP" && (!paperFresh || p.a >= 5));
+    const cells = H.map(([, h]) => { const r = avg(picks.map(p => retAt(p.t, p.c, e.ds, h))), u = avg(Object.entries(e.all).map(([t, c]) => retAt(t, c, e.ds, h))); return { r, u, x: r != null && u != null ? r - u : null }; });
+    return { e, n: picks.length, cells }; }).reverse();
+  const sum = H.map((_, i) => { const xs = coh.map(c => c.cells[i].x).filter(x => x != null); return { n: xs.length, m: avg(xs), win: xs.length ? xs.filter(x => x > 0).length / xs.length : null }; });
+  el.innerHTML = `<label class="chk" style="margin-bottom:8px"><input type="checkbox" id="paperFresh" ${paperFresh ? "checked" : ""}> Bara köpsignaler som funnits minst 5 veckor</label>
+    <div class="kpis">${H.map(([l], i) => `<div class="kpi"><b class="wide">${P(sum[i].m)}</b><span>Över snittet efter ${l === "Idag" ? "till idag" : l}${sum[i].n ? ` · ${sum[i].n} veckor, ${F(sum[i].win * 100, 0)} % slog snittet` : " · inga veckor än"}</span></div>`).join("")}</div>
+    <div class="scroll" style="margin-top:14px"><table class="rt"><thead><tr><th>Köplista från</th><th class="n">Antal</th>${H.map(([l]) => `<th class="n">${l}: köp</th><th class="n">alla</th><th class="n">skillnad</th>`).join("")}</tr></thead><tbody>
+      ${coh.map(c => `<tr><td>${esc(c.e.ds)}</td><td class="n">${c.n}</td>${c.cells.map(x => `<td class="n">${P(x.r)}</td><td class="n">${P(x.u)}</td><td class="n ${pc(x.x)}">${P(x.x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <p class="status">Köp = likaviktat snitt av fredagens KÖP-bolag från fredagens stängningskurs. Alla = snittet av hela universumet samma vecka. Utan courtage och spread. Loggen använder standardinställningarna, inte dina egna.</p>`;
+  $("#paperFresh").onchange = e => { paperFresh = e.target.checked; renderPaper(); };
+}
+
 // ---------- vyer och händelser
-const VIEWS = ["lista", "bolag", "forklaring", "installningar", "data"];
+const VIEWS = ["lista", "bolag", "resultat", "forklaring", "installningar", "data"];
 function show() { const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "lista";
   VIEWS.forEach(x => { $("#v-" + x).hidden = x !== v; }); document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.v === v));
-  if (v === "bolag" && res) renderBolag(); }
+  if (v === "bolag" && res) renderBolag(); if (v === "resultat") renderResults(); }
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => { location.hash = t.dataset.v; });
 window.addEventListener("hashchange", show);
 document.querySelectorAll("#tbl th").forEach(th => { th.tabIndex = 0; th.onclick = th.onkeydown = e => { if (e.type === "keydown" && e.key !== "Enter") return; const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (k === "name" || k === "signal" ? 1 : -1); st.sort = k; renderList(); }; });
@@ -1274,7 +1378,7 @@ addEventListener("dragleave", () => { if (--dragN <= 0) { dragN = 0; $("#drop").
 addEventListener("dragover", e => e.preventDefault());
 addEventListener("drop", e => { e.preventDefault(); dragN = 0; $("#drop").classList.remove("on"); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
 
-renderSettings(); show();
+renderSettings(); show(); loadResults();
 async function fetchSite() {
   const r = await fetch("screener_data.json", { cache: "no-cache" }); if (!r.ok) throw new Error(r.status);
   const rd = r.body.getReader(), parts = []; let got = 0;

@@ -1,0 +1,58 @@
+name: Backtest
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # den 1:a varje månad kl 04:00 UTC
+    - cron: "0 4 1 * *"
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: backtest
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Installera paket
+        run: pip install --upgrade yfinance pandas requests
+
+      - name: Hämta sparad bolagsinfo (cache)
+        uses: actions/cache/restore@v4
+        with:
+          path: fund_cache.json
+          key: fund-cache-backtest-${{ github.run_id }}
+          restore-keys: fund-cache-
+
+      - name: Hämta kurser sedan 2008
+        run: python hamta_backtest.py
+
+      - name: Kör backtesten
+        run: node --max-old-space-size=6144 backtest.js
+
+      - name: Spara resultatet
+        run: |
+          git config user.name "screener-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backtest_results.json
+          git diff --cached --quiet || (git commit -m "Backtest $(date +%F)" && git pull --rebase && git push)
+
+      - name: Uppdatera sidan med resultatet
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run "Uppdatera screener" --ref main

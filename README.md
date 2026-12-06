@@ -24,4 +24,9 @@ Efter det uppdateras allt automatiskt måndag–fredag kl 18:08 (19:08 sommartid
 - **Egen bolagslista:** lägg en fil `tickers.txt` i repot med en Yahoo-ticker per rad (t.ex. `VOLV-B.ST`, `EQNR.OL`). Annars hämtas alla bolag på Stockholm och Oslo automatiskt.
 - **Inställningar** (vikter, gränser, sektortabell) ändras direkt på sidan och sparas i din webbläsare.
 
+## Backtest och pappershandel
+
+- **Backtest:** gå till Actions → **Backtest** → **Run workflow**. Den hämtar kurser sedan 2008, spelar upp reglerna vecka för vecka (med courtage, spread och växling) och visar resultatet under fliken **Resultat** på sidan. Det tar 30–90 minuter. Den körs också om automatiskt den 1:a varje månad.
+- **Pappershandel:** sker automatiskt. Varje kväll sparas veckans köplista i `paper_log.json` i repot, och fliken Resultat visar hur köplistorna sedan gått jämfört med snittet av alla bolag.
+
 Inte investeringsrådgivning.
