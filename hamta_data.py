@@ -14,8 +14,8 @@ Kallor:
   - FRED: industriproduktion och KPI (USA + Sverige) for makrofasen
   - Finansinspektionens insynsregister: insiderhandel i svenska bolag
 
-Universum: hamtas automatiskt via Yahoos screener (alla bolag pa Stockholm och
-Oslo, alla storlekar). Vill du styra listan sjalv: skapa tickers.txt i samma mapp med
+Universum: hamtas automatiskt via Yahoos screener (alla bolag pa Stockholm,
+Oslo, Kopenhamn och Helsingfors, alla storlekar). Vill du styra listan sjalv: skapa tickers.txt i samma mapp med
 en Yahoo-ticker per rad (t.ex. VOLV-B.ST, EQNR.OL, NOVO-B.CO, NOKIA.HE).
 """
 
@@ -42,9 +42,11 @@ HISTORY = "2y"
 OUT = Path(__file__).with_name("screener_data.json")
 TICKER_FILE = Path(__file__).with_name("tickers.txt")
 
-# Alla bolag pa Stockholm (inkl. First North) och Oslo (inkl. Euronext Growth)
-EXCHANGES = {"STO": ("SE", "Stockholm"), "OSL": ("NO", "Oslo")}
-SUFFIX = {".ST": ("SE", "Stockholm"), ".OL": ("NO", "Oslo")}
+# Alla bolag pa Stockholm, Oslo, Kopenhamn och Helsingfors (inkl. First North / Euronext Growth)
+EXCHANGES = {"STO": ("SE", "Stockholm"), "OSL": ("NO", "Oslo"),
+             "CPH": ("DK", "Kopenhamn"), "HEL": ("FI", "Helsingfors")}
+SUFFIX = {".ST": ("SE", "Stockholm"), ".OL": ("NO", "Oslo"),
+          ".CO": ("DK", "Kopenhamn"), ".HE": ("FI", "Helsingfors")}
 KEEP_DAYS = 420          # handelsdagar som sparas (rackar for 12 man momentum + 27 veckors signalhistorik)
 FUND_CACHE = Path(__file__).with_name("fund_cache.json")
 FUND_MAX_AGE_DAYS = 6    # bolagsinfo/rapporter hamtas om hogst en gang i veckan
@@ -164,15 +166,31 @@ def statements(tk, quarterly):
     return out
 
 
-def earnings_dates(tk):
+def earnings_info(tk):
+    """(tidigare rapportdatum, nasta rapportdatum eller None)"""
+    past, nxt = [], None
     try:
         ed = tk.get_earnings_dates(limit=24)
-        if ed is None or ed.empty:
-            return []
-        today = pd.Timestamp.now(tz=ed.index.tz)
-        return sorted({d.strftime("%Y-%m-%d") for d in ed.index if d <= today})
+        if ed is not None and not ed.empty:
+            today = pd.Timestamp.now(tz=ed.index.tz)
+            past = sorted({d.strftime("%Y-%m-%d") for d in ed.index if d <= today})
+            fut = sorted(d for d in ed.index if d > today)
+            nxt = fut[0].strftime("%Y-%m-%d") if fut else None
     except Exception:
-        return []
+        pass
+    if not nxt:
+        try:
+            cal = tk.calendar or {}
+            ds = cal.get("Earnings Date") or []
+            fut = sorted(str(d)[:10] for d in ds if str(d)[:10] > date.today().isoformat())
+            nxt = fut[0] if fut else None
+        except Exception:
+            pass
+    return past, nxt
+
+
+def earnings_dates(tk):
+    return earnings_info(tk)[0]
 
 
 def attach_publish_dates(periods, edates, lag):
@@ -300,7 +318,12 @@ def fetch_company(t, fx, fi):
     r_trade = fx.get(cur, 1.0)
     suf = next((s for s in SUFFIX if t.endswith(s)), None)
     country, exch = SUFFIX.get(suf, ("?", "?"))
-    edates = earnings_dates(tk)
+    edates, nxt = earnings_info(tk)
+    exd = info.get("exDividendDate")
+    try:
+        exd = datetime.utcfromtimestamp(int(exd)).strftime("%Y-%m-%d") if exd else None
+    except Exception:
+        exd = None
     debt, cash = info.get("totalDebt"), info.get("totalCash")
     key = norm_name(info.get("longName") or info.get("shortName") or t)
     if country == "SE":
@@ -318,7 +341,7 @@ def fetch_company(t, fx, fi):
         "nd": num((debt or 0) - (cash or 0)) if (debt is not None or cash is not None) else None,
         "q": attach_publish_dates(statements(tk, True), edates, 45),
         "y": attach_publish_dates(statements(tk, False), edates, 75),
-        "er": edates, "ins": ins, "nk": key,
+        "er": edates, "ins": ins, "nk": key, "nx": nxt, "exd": exd,
     }
 
 

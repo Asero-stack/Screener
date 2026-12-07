@@ -36,7 +36,7 @@ function stats(eq, dates, from, to) {
 function simulate(cfg, uni) {
   cfg = { ...cfg, MIN_MCAP_SEK: uni.min || 0, MAX_MCAP_SEK: uni.max || 0 };
   let cash = CAPITAL, costSum = 0; const pos = new Map(), pendSell = new Set(); let pendBuy = [];
-  const eq = [], bench = [], dates = [], weekly = [], trades = []; let bEq = CAPITAL;
+  const eq = [], bench = [], dates = [], weekly = [], trades = []; let bEq = CAPITAL, riskOffWeeks = 0, totalWeeks = 0;
   const g0 = D.findIndex(d => d >= START);
   for (let g = g0; g < nD; g++) {
     // 1. sälj på öppningen
@@ -62,22 +62,33 @@ function simulate(cfg, uni) {
       weekly.push([D[g], Math.round(equity), Math.round(bEq)]);
       const ev = E.evaluate(ctx, g, cfg), m = new Map(ev.rows.map(r => [r.s.t, r]));
       for (const t of pos.keys()) { const r = m.get(t); if (r && (r.signal === "SÄLJ/UNDVIK" || r.grade <= cfg.SELL_GRADE)) pendSell.add(t); }
-      const held = pos.size - [...pendSell].filter(t => pos.has(t)).length, slots = MAXPOS - held;
-      if (slots > 0) pendBuy = ev.rows.filter(r => r.grade >= cfg.BUY_GRADE && r.price > r.s.sma[r.k] && !pos.has(r.s.t))
+      const held = pos.size - [...pendSell].filter(t => pos.has(t)).length;
+      let slots = MAXPOS - held; if (ev.market.regime === "risk-off" && cfg.MARKET_FILTER === "halvera") slots = Math.floor(slots / 2);
+      if (ev.market.regime === "risk-off") riskOffWeeks++; totalWeeks++;
+      pendBuy = [];
+      if (slots > 0) pendBuy = ev.rows.filter(r => E.BUYISH.has(r.signal) && !pos.has(r.s.t))
         .sort((a, b) => b.score - a.score).slice(0, slots).map(r => ({ s: r.s, alloc: equity / MAXPOS, tries: 0 }));
     }
   }
   const yrs = (E.dnum(dates[dates.length - 1]) - E.dnum(dates[0])) / 365.25, avgEq = eq.reduce((a, x) => a + x, 0) / eq.length;
   const tr = sel => { const x = trades.filter(sel); return x.length ? { n: x.length, win: x.filter(t => t.ret > 0).length / x.length, avg: x.reduce((a, t) => a + t.ret, 0) / x.length, days: x.reduce((a, t) => a + t.days, 0) / x.length } : null; };
   const per = (a) => ({ full: stats(a, dates, START, "9999"), is: stats(a, dates, START, OOS), oos: stats(a, dates, OOS, "9999") });
-  return { strat: per(eq), bench: per(bench), trades: { all: tr(() => true), oos: tr(t => t.oos) }, costPerYear: costSum / yrs / avgEq, weekly };
+  return { strat: per(eq), bench: per(bench), trades: { all: tr(() => true), oos: tr(t => t.oos) }, costPerYear: costSum / yrs / avgEq, riskOff: totalWeeks ? riskOffWeeks / totalWeeks : 0, weekly };
 }
 
 const PRICE_ONLY = { ...E.DEFAULTS, METHODS: { ...E.DEFAULTS.METHODS, M3: [0.5, 0.5, 0, 0] } };
-const CFGS = [["standard", "Standard (som sidan)", E.DEFAULTS], ["pris", "Bara teknik, makro och låg beta", PRICE_ONLY]];
+const NO_FILTER = { ...E.DEFAULTS, MARKET_FILTER: "av" }, STOP_FILTER = { ...E.DEFAULTS, MARKET_FILTER: "stopp" };
+const ORIG = { ...E.DEFAULTS, MARKET_FILTER: "av", MIN_TURNOVER_SEK: 0, BREAKOUT_VOL: 0, USE_REPORT_DATES: false, FUND_W: { growth: 0.45, margin: 0.35, insider: 0.20, pead: 0 } };
 const UNIS = [["alla", "Alla bolag", {}], ["stora", "Börsvärde över 1 mdr kr", { min: 1e9 }], ["sma", "Börsvärde under 1 mdr kr", { max: 1e9 }]];
+const PLAN = [
+  ["standard", "Standard (som sidan)", E.DEFAULTS, ["alla", "stora", "sma"]],
+  ["pris", "Bara teknik, makro och låg beta", PRICE_ONLY, ["alla", "stora", "sma"]],
+  ["utanfilter", "Utan marknadsfilter", NO_FILTER, ["alla", "stora"]],
+  ["stoppfilter", "Marknadsfilter: stoppa köp vid risk-off", STOP_FILTER, ["alla", "stora"]],
+  ["orig", "Ursprungligt system (före tilläggen)", ORIG, ["alla", "stora"]],
+];
 const runs = [];
-for (const [cid, cname, cfg] of CFGS) for (const [uid, uname, uni] of UNIS) {
+for (const [cid, cname, cfg, us] of PLAN) for (const [uid, uname, uni] of UNIS.filter(u => us.includes(u[0]))) {
   const t = Date.now(); const r = simulate(JSON.parse(JSON.stringify(cfg)), uni);
   runs.push({ id: `${cid}-${uid}`, cfg: cname, uni: uname, ...r });
   const f = x => x ? `CAGR ${(x.cagr * 100).toFixed(1)} %, Sharpe ${x.sharpe.toFixed(2)}, maxDD ${(x.maxdd * 100).toFixed(0)} %` : "–";

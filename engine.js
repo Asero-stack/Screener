@@ -6,6 +6,8 @@ const Engine = (() => {
     DIST_K: 2.1, REPORT_LAG_Q: 45, REPORT_LAG_Y: 75, USE_REPORT_DATES: true, INSIDER_WINDOW_DAYS: 180,
     MACRO_PUB_LAG_MONTHS: 2, MACRO_PHASE: "auto", GRADE_CUTS: [2.0, 2.6, 3.2, 3.7], BUY_GRADE: 4, SELL_GRADE: 2,
     TRAIL_ATR: 3.0, LOWBETA_W: 0.20, PEAD_WINDOW: 63, MIN_HISTORY: 300,
+    MARKET_FILTER: "halvera", MKT_SMA: 200, MKT_BREADTH_MIN: 0.40, MIN_TURNOVER_SEK: 1e6, BREAKOUT_VOL: 1.5,
+    CAPITAL_SEK: 500000, RISK_PER_TRADE: 0.01, MAX_POSITIONS: 20, REPORT_WARN_DAYS: 7,
     TECH_W: { trend: 0.30, mom: 0.15, dist: 0.15, sr: 0.15, form: 0.15, candle: 0.10 },
     FUND_W: { growth: 0.3825, margin: 0.2975, insider: 0.17, pead: 0.15 },
     VAL_W: { evebit: 0.45, pe: 0.30, ps: 0.25 },
@@ -173,6 +175,9 @@ const Engine = (() => {
   }
 
   // ---------- teknik
+  function volRatio(s, k) { // högsta volym senaste 5 dagarna mot snittet de 20 dagarna före
+    if (k < 26) return 1; const a = Math.max(...s.v.slice(k - 4, k + 1).map(x => x || 0)); const b = mean(s.v.slice(k - 25, k - 5).map(x => x || 0)); return b > 0 ? a / b : 1;
+  }
   function techScores(s, k, cfg) {
     const c = s.c, h = s.h, l = s.l, o = s.o, sm = s.sma, A = s.atr[k], ck = c[k], out = {};
     const n = cfg.SMA_CONFIRM_DAYS;
@@ -203,7 +208,7 @@ const Engine = (() => {
     else {
       const brk = H.find(p => ck > p[1] && recent.some(x => x <= p[1])), brd = L.find(p => ck < p[1] && recent.some(x => x >= p[1]));
       let v = 3, why = "Varken nära stöd eller motstånd";
-      if (brk) { v = 5; why = `Utbrott över motstånd ${fmt(brk[1], 2)} senaste 5 dagarna`; }
+      if (brk) { const vr = volRatio(s, k); if (vr >= cfg.BREAKOUT_VOL) { v = 5; why = `Utbrott över motstånd ${fmt(brk[1], 2)} senaste 5 dagarna, volym ${fmt(vr)}× normalt`; } else { v = 4; why = `Utbrott över motstånd ${fmt(brk[1], 2)} men utan volymbekräftelse (${fmt(vr)}× normalt)`; } }
       else if (brd) { v = 1; why = `Brott under stöd ${fmt(brd[1], 2)}`; }
       else if (!resAbove.length) { v = 4.5; why = "Inget motstånd ovanför – fritt fält"; }
       else if (sup != null && ck - sup <= 1.5 * A) { v = 4; why = `${fmt((ck - sup) / A)} ATR över stöd ${fmt(sup, 2)}`; }
@@ -220,7 +225,7 @@ const Engine = (() => {
         if (A > 0 && Math.abs(h2[1] - h1[1]) <= A) { const mid = L.filter(p => p[0] > h1[0] && p[0] < h2[0]); if (mid.length) { const neck = Math.min(...mid.map(p => p[1]));
           if (ck < neck && c.slice(Math.max(0, k - 10), k).some(x => x >= neck)) { v--; why.push("dubbeltopp med brott"); } } } }
       if (k > 41 && A > 0) { const bh = Math.max(...h.slice(k - 40, k)), bl = Math.min(...l.slice(k - 40, k));
-        if (bh - bl < 8 * A) { if (ck > bh) { v++; why.push("utbrott ur smal bas"); } else if (ck < bl) { v--; why.push("brott nedåt ur smal bas"); } } }
+        if (bh - bl < 8 * A) { if (ck > bh) { if (volRatio(s, k) >= cfg.BREAKOUT_VOL) { v++; why.push("utbrott ur smal bas med volym"); } else why.push("utbrott ur smal bas utan volym (räknas inte)"); } else if (ck < bl) { v--; why.push("brott nedåt ur smal bas"); } } }
       out.form = { v: clamp(v, 1, 5), why: why.length ? why.join(", ") : "Ingen formation (start 3)" }; }
     // candlesticks
     { let res2 = { v: 3, why: "Ingen vändningscandle senaste 3 dagarna" };
@@ -268,7 +273,10 @@ const Engine = (() => {
       const mcapSek = mcapT != null ? mcapT * toSek : null;
       if (cfg.MIN_MCAP_SEK > 0 && (mcapSek == null || mcapSek < cfg.MIN_MCAP_SEK)) continue;
       if (cfg.MAX_MCAP_SEK > 0 && (mcapSek == null || mcapSek >= cfg.MAX_MCAP_SEK)) continue;
-      const r = { s, k, ds, price: s.c[k], mcapSek, hist: k + 1 };
+      const fxs = s.mcap_sek && s.mcap ? s.mcap_sek / s.mcap : ((ctx.data.fx || {})[s.cur] || 1);
+      let to = 0, tn = 0; for (let j = Math.max(0, k - 19); j <= k; j++) { to += (s.c[j] || 0) * (s.v[j] || 0); tn++; }
+      const turnover = tn ? to / tn * fxs : 0;
+      const r = { s, k, ds, price: s.c[k], mcapSek, hist: k + 1, fxs, turnover, liquid: !(cfg.MIN_TURNOVER_SEK > 0) || turnover >= cfg.MIN_TURNOVER_SEK };
       r.tech = techScores(s, k, cfg);
       r.beta = lowbetaRaw(s, k, ctx);
       r.fund = { growth: growthScore(s, ds, cfg), margin: marginScore(s, ds, cfg), insider: insiderScore(s, ds, cfg, mcapSek), pead: peadScore(s, k, ds, ctx, cfg) };
@@ -315,12 +323,24 @@ const Engine = (() => {
     if (cfg.METHOD === "M3") { const p = pctRank(rows.map(r => r.comp)); rows.forEach((r, i) => { r.pct = p[i]; r.score = 1 + 9 * p[i]; r.grade = p[i] > 0.8 ? 5 : p[i] > 0.6 ? 4 : p[i] > 0.4 ? 3 : p[i] > 0.2 ? 2 : 1; }); }
     else { const G = cfg.GRADE_CUTS; rows.forEach(r => { r.grade = r.comp < G[0] ? 1 : r.comp < G[1] ? 2 : r.comp < G[2] ? 3 : r.comp < G[3] ? 4 : 5;
       if (cfg.METHOD === "M2" && r.tech.confirmed) r.grade = Math.min(r.grade, 2); r.score = clamp(1 + (r.comp - 1) * 9 / 4, 1, 10); }); }
+    // marknadsklimat: likaviktat index mot sitt snitt + andel bolag över SMA
+    const market = (() => { const n = cfg.MKT_SMA, ci = ctx.cumIdx; let idxAbove = null, smaI = null;
+      if (T >= n) { let sm = 0; for (let j = T - n + 1; j <= T; j++) sm += ci[j]; smaI = sm / n; idxAbove = ci[T] > smaI; }
+      const valid = rows.filter(r => isFinite(r.s.sma[r.k])), breadth = valid.length ? valid.filter(r => r.price > r.s.sma[r.k]).length / valid.length : null;
+      const bad = (idxAbove === false ? 1 : 0) + (breadth != null && breadth < cfg.MKT_BREADTH_MIN ? 1 : 0);
+      return { idxAbove, idxDist: smaI ? ci[T] / smaI - 1 : null, breadth, regime: bad === 2 ? "risk-off" : bad === 1 ? "försiktig" : "risk-on" }; })();
     for (const r of rows) {
       const above = isFinite(r.s.sma[r.k]) && r.price > r.s.sma[r.k], good = r.grade >= cfg.BUY_GRADE;
       r.signal = r.tech.confirmed ? "SÄLJ/UNDVIK" : good && above && r.tech.distAtr > 4 * cfg.DIST_K ? "KÖP VID REKYL" : good && above ? "KÖP" : good ? "BEVAKA" : r.grade <= cfg.SELL_GRADE ? "SÄLJ" : "BEHÅLL/NEUTRAL";
+      if (BUYISH.has(r.signal) && !r.liquid) { r.signal = "BEVAKA"; r.blocked = "likviditet"; }
+      else if (BUYISH.has(r.signal) && market.regime === "risk-off" && cfg.MARKET_FILTER === "stopp") { r.signal = "BEVAKA"; r.blocked = "marknad"; }
       r.stopSma = r.s.sma[r.k] * (1 - cfg.SMA_CONFIRM_BUFFER); r.stopTrail = r.price - cfg.TRAIL_ATR * r.s.atr[r.k];
+      const res = r.tech.levels.res, risk = r.price - r.stopTrail;
+      r.rr = res != null && risk > 0 ? (res - r.price) / risk : null; r.free = res == null;
+      if (risk > 0) { const byRisk = Math.floor(cfg.CAPITAL_SEK * cfg.RISK_PER_TRADE / (risk * r.fxs)), byCap = Math.floor(cfg.CAPITAL_SEK / cfg.MAX_POSITIONS / (r.price * r.fxs)), sh = Math.max(0, Math.min(byRisk, byCap));
+        r.size = { shares: sh, sek: sh * r.price * r.fxs, riskSek: sh * risk * r.fxs, capped: byCap < byRisk }; }
     }
-    return { ds, T, macro, rows };
+    return { ds, T, macro, market, rows };
   }
 
   // ---------- full körning: idag + 26 veckor bakåt för signalens ålder
@@ -347,6 +367,12 @@ const Engine = (() => {
     if (r.val.miss) w.push("Värderingsnyckeltal saknas: värderingspelaren är neutral 3.");
     if (!(r.s.er || []).length) w.push(`Rapportdatum saknas: schablonen ${cfg.REPORT_LAG_Q}/${cfg.REPORT_LAG_Y} dagar används och rapportreaktionen blir 3.`);
     if (r.signal === "KÖP VID REKYL") w.push("Överextenderad: vänta på en rekyl mot SMA innan köp.");
+    if (r.blocked === "likviditet") w.push(`Låg likviditet: omsättning ca ${fmt(r.turnover / 1e6, 2)} Mkr/dag (gräns ${fmt(cfg.MIN_TURNOVER_SEK / 1e6, 1)} Mkr). Köpsignalen är spärrad.`);
+    else if (!r.liquid) w.push(`Låg likviditet: omsättning ca ${fmt(r.turnover / 1e6, 2)} Mkr/dag. Räkna med stor spread.`);
+    if (r.blocked === "marknad") w.push("Marknaden är i risk-off: köpsignalen är spärrad av marknadsfiltret.");
+    const days = d => d ? dnum(d) - dnum(r.ds) : null;
+    if (r.s.nx && days(r.s.nx) >= 0 && days(r.s.nx) <= cfg.REPORT_WARN_DAYS) w.push(`Rapport ${r.s.nx} (om ${days(r.s.nx)} dagar): kursen kan röra sig kraftigt. Överväg att vänta med köp.`);
+    if (r.s.exd && days(r.s.exd) >= 0 && days(r.s.exd) <= cfg.REPORT_WARN_DAYS) w.push(`Utdelning: x-dag ${r.s.exd} (om ${days(r.s.exd)} dagar). Kursen sjunker med utdelningen den dagen.`);
     return w;
   }
 
@@ -357,7 +383,7 @@ const Engine = (() => {
     const nD = dates.length, mkt = [0]; for (let i = 1; i < nD; i++) mkt.push(0.0006 + 0.008 * nrm());
     const secs = Object.keys(YAHOO_SECTOR), pre = ["Norrsken", "Fjällvik", "Havbris", "Granlund", "Ljusberg", "Solvind", "Kustlinje", "Älvdal", "Björkö", "Isfjord", "Stenhamn", "Vinterö", "Tallmo", "Sjöberga", "Myrhult", "Gråsten", "Lövnäs", "Rimfrost", "Klippan", "Dimvik", "Ekholm", "Hagby", "Ravnsborg", "Lahti Nord", "Vesterhav", "Saltfjell", "Ostra Kaj", "Ängsö", "Torvik", "Kvarnby"];
     const suf = { "Technology": "Systems", "Consumer Cyclical": "Retail", "Communication Services": "Media", "Industrials": "Industri", "Financial Services": "Finans", "Real Estate": "Fastigheter", "Basic Materials": "Metall", "Energy": "Energi", "Healthcare": "Medical", "Consumer Defensive": "Livs", "Utilities": "Kraft" };
-    const ctry = [["SE", "Stockholm", ".ST", "SEK", 1], ["SE", "Stockholm", ".ST", "SEK", 1], ["NO", "Oslo", ".OL", "NOK", 0.95]];
+    const ctry = [["SE", "Stockholm", ".ST", "SEK", 1], ["SE", "Stockholm", ".ST", "SEK", 1], ["NO", "Oslo", ".OL", "NOK", 0.95], ["DK", "Köpenhamn", ".CO", "DKK", 1.6], ["FI", "Helsingfors", ".HE", "EUR", 11.4]];
     const stocks = [];
     for (let n = 0; n < 150; n++) {
       const sec = secs[n % secs.length], cc = ctry[Math.floor(rnd() * ctry.length)], name = `${pre[n % pre.length]} ${suf[sec]}${n >= pre.length ? " " + "BCDEFG"[Math.floor(n / pre.length) - 1] : ""}`;
@@ -371,14 +397,14 @@ const Engine = (() => {
         if (pi >= 0) { jump = surpr[pi] * vol * 3; vm = 2 + Math.abs(surpr[pi]) * 1.5; }
         const r = (i < sw ? mu1 : mu2) + beta * mkt[i] + vol * nrm() + jump, op = p * (1 + vol * 0.3 * nrm()); p = Math.max(1, p * (1 + r));
         const hi = Math.max(op, p) * (1 + Math.abs(nrm()) * vol * 0.5), lo = Math.min(op, p) * (1 - Math.abs(nrm()) * vol * 0.5);
-        o.push(+op.toFixed(3)); h.push(+hi.toFixed(3)); l.push(+lo.toFixed(3)); c.push(+p.toFixed(3)); v.push(Math.round(5e4 * Math.exp(nrm() * 0.4) * vm));
+        o.push(+op.toFixed(3)); h.push(+hi.toFixed(3)); l.push(+lo.toFixed(3)); c.push(+p.toFixed(3)); v.push(Math.round((n % 7 === 6 ? 300 : 5e4) * Math.exp(nrm() * 0.4) * vm));
       }
       const sh = Math.round((Math.exp(18 + rnd() * 7)) / (p * cc[4]));
       let rev = 200e6 + rnd() * 5e9; const g = nrm() * 0.04 + 0.015, mg = sec === "Real Estate" ? 0.45 : 0.04 + rnd() * 0.2, mgTr = nrm() * 0.004, mgNoise = rnd() * 0.03;
       const q = pubs.map((x, i) => { rev *= 1 + g + nrm() * 0.03; const m = mg + mgTr * i + nrm() * mgNoise; return [x[0], Math.round(rev / 4), Math.round(rev / 4 * m), Math.round(rev / 4 * m * 0.75), x[1]]; });
       const ins = []; if (cc[0] === "SE") { const k = Math.floor(rnd() * 6); for (let j = 0; j < k; j++) { const d = dates[Math.floor(nD - 1 - rnd() * 250)]; const buy = rnd() < 0.55; ins.push([d, (buy ? 1 : -1) * Math.round(2e5 + rnd() * 4e6), buy]); } }
       stocks.push({ t: (name.replace(/[^A-Za-zÅÄÖåäö]/g, "").slice(0, 5).toUpperCase()) + n + cc[2], n: name, c: cc[0], x: cc[1], sec: n % 29 === 5 ? "" : sec, cur: cc[3], fcur: cc[3], fx: 1,
-        mcap: sh * p, mcap_sek: sh * p * cc[4], sh, nd: Math.round((nrm() * 0.5 + 0.3) * rev * (sec === "Real Estate" ? 6 : 1)), q, y: [], er: n % 17 === 3 ? [] : pubs.map(x => x[1]), ins,
+        mcap: sh * p, mcap_sek: sh * p * cc[4], sh, nd: Math.round((nrm() * 0.5 + 0.3) * rev * (sec === "Real Estate" ? 6 : 1)), q, y: [], er: n % 17 === 3 ? [] : pubs.map(x => x[1]), ins, nx: n % 9 === 2 ? addDays(dates[nD - 1], 2 + n % 5) : null, exd: n % 23 === 4 ? addDays(dates[nD - 1], 3) : null,
         s0: start, di: c.map((_, i) => i), o, h, l, cl: c, v });
     }
     const mk = (id, base, f) => { const obs = []; let x = base; for (let m = 0; m < 143; m++) { x *= 1 + f(m); obs.push([`${2015 + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, "0")}`, +x.toFixed(3)]); } return { id, obs }; };

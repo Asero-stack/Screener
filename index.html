@@ -83,7 +83,7 @@ nav{display:flex;gap:0;border-bottom:2px solid var(--ink);overflow-x:auto;margin
 .dist button{border:0;cursor:pointer;color:#fff;font-weight:700;font-size:13px;overflow:hidden;white-space:nowrap;padding:0 6px;text-align:left;min-width:0}
 .dist button.off{opacity:.25}
 .legend{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin-bottom:14px}
-.filters{display:grid;grid-template-columns:2fr repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-bottom:12px}
+.filters{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-bottom:12px}
 .filters label{font-size:13px;color:var(--mut);display:block}
 .filters input,.filters select{width:100%;min-height:44px;border:1.5px solid var(--line);background:var(--bg);padding:8px 10px}
 .chk{align-self:end;display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px;white-space:nowrap}
@@ -112,19 +112,20 @@ tbody tr{cursor:pointer}tbody tr:hover{background:var(--soft)}
   <div class="legend" id="legend"></div>
   <div class="filters">
     <div class="q"><label for="q">Sök bolag eller ticker</label><input id="q" type="search" placeholder="t.ex. Volvo"></div>
-    <div><label for="fLand">Land</label><select id="fLand"><option value="">Alla</option><option value="SE">Sverige</option><option value="NO">Norge</option></select></div>
+    <div><label for="fLand">Land</label><select id="fLand"><option value="">Alla</option><option value="SE">Sverige</option><option value="NO">Norge</option><option value="DK">Danmark</option><option value="FI">Finland</option></select></div>
     <div><label for="fSec">Sektor</label><select id="fSec"><option value="">Alla</option></select></div>
     <div><label for="fMin">Lägsta betyg</label><select id="fMin"><option value="0">Alla</option><option value="6.4">6,4 (köpnivå)</option><option value="8">8,0</option><option value="9">9,0</option></select></div>
+    <div><label for="fRR">Minsta R/R</label><select id="fRR"><option value="0">Alla</option><option value="1">1:1</option><option value="2">2:1</option><option value="3">3:1</option></select></div>
     <label class="chk"><input type="checkbox" id="fFresh"> Minst 5 v</label>
   </div>
   <div class="scroll"><table id="tbl"><thead><tr>
     <th data-k="name">Bolag</th><th data-k="signal">Signal</th><th class="n" data-k="score">Betyg</th>
     <th class="n" data-k="tech">Teknik</th><th class="n" data-k="macro">Makro</th><th class="n" data-k="fund">Fund.</th><th class="n" data-k="val">Värd.</th><th class="n" data-k="lb">Låg β</th>
-    <th class="n" data-k="age">Ålder v</th><th class="n" data-k="dist">SMA ATR</th><th class="n" data-k="price">Kurs</th><th class="n" data-k="warn">!</th>
+    <th class="n" data-k="age">Ålder v</th><th class="n" data-k="rr">R/R</th><th class="n" data-k="dist">SMA ATR</th><th class="n" data-k="price">Kurs</th><th class="n" data-k="warn">!</th>
   </tr></thead><tbody id="tb"></tbody></table></div>
   <div id="emptyL" class="empty" hidden>Inga bolag matchar filtren.</div>
   <button class="btn more" id="more" type="button">Visa fler</button>
-  <p class="status">Betyg 1–10 = 1 + 9 × percentil i sammanvägd poäng (M3). Pelarna visas 1–5. Ålder = antal veckor i rad med köpsignal. SMA ATR = avstånd från SMA90 i ATR. Klicka på en rad för detaljer.</p>
+  <p class="status">Betyg 1–10 = 1 + 9 × percentil i sammanvägd poäng (M3). Pelarna visas 1–5. Ålder = antal veckor i rad med köpsignal. R/R = möjlig vinst upp till närmaste motstånd delat med risken ned till trailing stop ("fritt" = inget motstånd ovanför). SMA ATR = avstånd från SMA90 i ATR. Klicka på en rad för detaljer.</p>
 </section>
 
 <style>
@@ -172,10 +173,12 @@ svg text{font:12px Archivo,sans-serif;fill:var(--mut);paint-order:stroke;stroke:
 <section class="band view doc" id="v-forklaring">
   <h2 class="wide">Så används verktyget</h2>
   <ol>
-    <li><b>Datan uppdateras automatiskt</b> varje vardag efter börsstängning för alla bolag på Stockholm (inkl. First North) och Oslo (inkl. Euronext Growth). Du behöver bara öppna sidan.</li>
+    <li><b>Datan uppdateras automatiskt</b> varje vardag efter börsstängning för alla bolag på Stockholm, Oslo, Köpenhamn och Helsingfors (inkl. First North och Euronext Growth). Du behöver bara öppna sidan.</li>
     <li><b>Agera en gång i veckan, på fredagen.</b> Backtesten räknade betyg varje fredag och lade order till nästa dags öppning. Sidan uppdateras varje dag, men det är fredagslistan som gäller.</li>
     <li><b>Sälj först:</b> innehav med SÄLJ/UNDVIK eller SÄLJ, eller som har nått sitt stopp, säljs.</li>
     <li><b>Fyll lediga platser</b> (högst 20 innehav, lika vikt) med KÖP-bolag. Föredra signaler som funnits ett tag: 13–26 veckor gamla signaler gav i backtesten +7,0 % överavkastning på 3 månader, mot +0,8 % för helt nya.</li>
+    <li><b>Titta på marknadsläget</b> högst upp. Vid <b>risk-off</b> köper du högst hälften så många nya aktier som du har lediga platser (eller inga alls, beroende på inställning).</li>
+    <li><b>Hoppa över</b> köp med rapport inom en vecka, och föredra bolag med R/R på minst 2:1 eller fritt fält. Bolagssidan föreslår antal aktier så att varje affär riskerar lika mycket.</li>
     <li><b>KÖP VID REKYL</b> köper du inte direkt. Vänta tills kursen kommit tillbaka mot SMA90.</li>
     <li><b>Flytta upp trailing stop</b> (kurs − 3 × ATR) varje vecka. Den flyttas aldrig ned.</li>
   </ol>
@@ -189,6 +192,17 @@ svg text{font:12px Archivo,sans-serif;fill:var(--mut);paint-order:stroke;stroke:
     <tr><td><span class="chip s-SÄLJ">SÄLJ</span></td><td>Betyg 1–2.</td><td>Sälj om du äger.</td></tr>
     <tr><td><span class="chip s-BEHÅLLNEUTRAL">BEHÅLL/NEUTRAL</span></td><td>Övriga, i praktiken betyg 3.</td><td>Behåll om du äger, köp inte.</td></tr>
   </tbody></table>
+
+  <h2 class="wide">Marknad, likviditet och risk<span class="new">Ny</span></h2>
+  <table><thead><tr><th>Funktion</th><th>Regel</th><th>Påverkar</th></tr></thead><tbody>
+    <tr><td>Marknadsklimat</td><td>Risk-off när det likaviktade indexet ligger under sitt 200-dagarssnitt <i>och</i> under 40 % av bolagen ligger över sitt SMA90. Ett av två = försiktig.</td><td>Antal nya köp: halveras (standard), stoppas helt eller påverkas inte.</td></tr>
+    <tr><td>Likviditet</td><td>Genomsnittlig omsättning de senaste 20 dagarna under 1 Mkr per dag.</td><td>Köpsignalen blir BEVAKA och bolaget märks illikvid.</td></tr>
+    <tr><td>Volymbekräftelse</td><td>Ett utbrott över motstånd eller ur en smal bas kräver volym på minst 1,5× normalt.</td><td>Utan volym ger utbrottet 4 i stället för 5, och basutbrottet räknas inte.</td></tr>
+    <tr><td>Risk/reward</td><td>(närmaste motstånd − kurs) / (kurs − trailing stop).</td><td>Visas och kan filtreras. Påverkar inte betyget.</td></tr>
+    <tr><td>Positionsstorlek</td><td>Antal aktier så att fallet ned till stoppet kostar 1 % av kapitalet, men högst 1/20 av kapitalet per aktie.</td><td>Förslag på bolagssidan.</td></tr>
+    <tr><td>Kommande händelser</td><td>Rapport eller x-dag för utdelning inom 7 dagar.</td><td>Varning. Påverkar inte betyget.</td></tr>
+  </tbody></table>
+  <p>Marknadsfiltret, likviditetsfiltret och volymkravet finns med i backtesten. Under Resultat kan du jämföra med varianterna <i>Utan marknadsfilter</i> och <i>Ursprungligt system</i>, så ser du vad tilläggen gör.</p>
 
   <h2 class="wide">Betyget</h2>
   <p>Fyra pelare ger var sin poäng 1–5: <b>teknik</b>, <b>makro</b>, <b>fundamenta</b> och <b>värdering</b>. Med metoden M3 Kvintil vägs de lika och blandas med låg beta: sammanvägt = 0,8 × snittet av pelarna + 0,2 × lågbetapoäng. Bolagen rangordnas sedan, och betyget blir 1 + 9 × percentil. De bästa 20 % får betyg 5 (på femgradig skala), nästa 20 % får 4, och så vidare. M3 delar alltså alltid ut köpbetyg till 40 % av bolagen, även i en krasch. Det enda som skyddar i en nedgång är SMA90-regeln. Saknad data räknas alltid som neutralt 3.</p>
@@ -222,6 +236,7 @@ svg text{font:12px Archivo,sans-serif;fill:var(--mut);paint-order:stroke;stroke:
     <li>Backtestsiffrorna (Sharpe 1,92 efter 2019) är troligen för optimistiska. Flera val, som RSI-bytet och låg beta, gjordes genom att jämföra resultat efter 2019, så den perioden är inte längre ett rent test.</li>
     <li>Universumet består av bolag som finns i dag (överlevnadsbias), vilket blåser upp historisk avkastning.</li>
     <li>Insiderdata är bra bara för svenska bolag.</li>
+    <li>Marknadsklimatet är ett eget risk-on/risk-off-filter. Det är inte samma sak som GRIP eller TTR, eftersom det inte är bestämt hur de räknas.</li>
     <li>M4 Optimerad finns inte på sidan, eftersom den kräver en full backtest för att räkna vikter.</li>
     <li>Det här är ett hjälpmedel, inte investeringsrådgivning.</li>
   </ul>
@@ -264,12 +279,12 @@ svg text{font:12px Archivo,sans-serif;fill:var(--mut);paint-order:stroke;stroke:
   <div class="set" id="set"></div>
   <h3 style="margin-top:28px">Sektorbetyg per konjunkturfas (1–5)</h3>
   <div class="scroll"><table class="sect" id="sect"></table></div>
-  <div class="bar2"><button class="btn pri" id="apply" type="button">Använd</button><button class="btn" id="reset" type="button">Återställ standard</button><button class="btn" id="orig" type="button">Exakt backtestat system</button><span class="status" id="setMsg"></span></div>
+  <div class="bar2"><button class="btn pri" id="apply" type="button">Använd</button><button class="btn" id="reset" type="button">Återställ standard</button><button class="btn" id="orig" type="button">Ursprungligt system</button><span class="status" id="setMsg"></span></div>
 </section>
 
 <section class="band view doc" id="v-data">
   <h2 class="wide">Så uppdateras datan</h2>
-  <p>Varje vardag kl 18:08 (19:08 sommartid) kör GitHub Actions skriptet nedan. Det hämtar kurser för alla bolag på Stockholm och Oslo från Yahoo, makrodata från FRED och insiderdata från Finansinspektionen, och lägger den nya datafilen bredvid den här sidan. Sidan läser in den automatiskt när du öppnar den. Bolagsinfo och rapporter hämtas om en gång i veckan, eller direkt när ovanligt hög volym tyder på att en rapport kommit.</p>
+  <p>Varje vardag kl 18:08 (19:08 sommartid) kör GitHub Actions skriptet nedan. Det hämtar kurser för alla bolag på Stockholm, Oslo, Köpenhamn och Helsingfors från Yahoo, makrodata från FRED och insiderdata från Finansinspektionen, och lägger den nya datafilen bredvid den här sidan. Sidan läser in den automatiskt när du öppnar den. Bolagsinfo och rapporter hämtas om en gång i veckan, eller direkt när ovanligt hög volym tyder på att en rapport kommit.</p>
   <p>Vill du köra en uppdatering direkt går du till repot på GitHub: fliken <b>Actions</b> → <b>Uppdatera screener</b> → <b>Run workflow</b>. Vill du styra vilka bolag som ingår lägger du en fil <code>tickers.txt</code> i repot, med en Yahoo-ticker per rad (t.ex. <code>VOLV-B.ST</code>, <code>EQNR.OL</code>).</p>
   <p>Knappen <b>Ladda datafil</b> finns kvar om du någon gång vill köra skriptet på din egen dator i stället.</p>
   <p><b>Källor:</b> Yahoo Finance (kurser, rapporter, rapportdatum, sektor, börsvärde), FRED (makro), Finansinspektionens insynsregister (insider i svenska bolag). Skriptet är skrivet mot de öppna gränssnitten men kunde inte provköras här. Om någon källa ändrat format hoppar skriptet över den delen, och motsvarande delbetyg blir neutralt.</p>
@@ -290,8 +305,8 @@ Kallor:
   - FRED: industriproduktion och KPI (USA + Sverige) for makrofasen
   - Finansinspektionens insynsregister: insiderhandel i svenska bolag
 
-Universum: hamtas automatiskt via Yahoos screener (alla bolag pa Stockholm och
-Oslo, alla storlekar). Vill du styra listan sjalv: skapa tickers.txt i samma mapp med
+Universum: hamtas automatiskt via Yahoos screener (alla bolag pa Stockholm,
+Oslo, Kopenhamn och Helsingfors, alla storlekar). Vill du styra listan sjalv: skapa tickers.txt i samma mapp med
 en Yahoo-ticker per rad (t.ex. VOLV-B.ST, EQNR.OL, NOVO-B.CO, NOKIA.HE).
 &quot;&quot;&quot;
 
@@ -318,9 +333,11 @@ HISTORY = &quot;2y&quot;
 OUT = Path(__file__).with_name(&quot;screener_data.json&quot;)
 TICKER_FILE = Path(__file__).with_name(&quot;tickers.txt&quot;)
 
-# Alla bolag pa Stockholm (inkl. First North) och Oslo (inkl. Euronext Growth)
-EXCHANGES = {&quot;STO&quot;: (&quot;SE&quot;, &quot;Stockholm&quot;), &quot;OSL&quot;: (&quot;NO&quot;, &quot;Oslo&quot;)}
-SUFFIX = {&quot;.ST&quot;: (&quot;SE&quot;, &quot;Stockholm&quot;), &quot;.OL&quot;: (&quot;NO&quot;, &quot;Oslo&quot;)}
+# Alla bolag pa Stockholm, Oslo, Kopenhamn och Helsingfors (inkl. First North / Euronext Growth)
+EXCHANGES = {&quot;STO&quot;: (&quot;SE&quot;, &quot;Stockholm&quot;), &quot;OSL&quot;: (&quot;NO&quot;, &quot;Oslo&quot;),
+             &quot;CPH&quot;: (&quot;DK&quot;, &quot;Kopenhamn&quot;), &quot;HEL&quot;: (&quot;FI&quot;, &quot;Helsingfors&quot;)}
+SUFFIX = {&quot;.ST&quot;: (&quot;SE&quot;, &quot;Stockholm&quot;), &quot;.OL&quot;: (&quot;NO&quot;, &quot;Oslo&quot;),
+          &quot;.CO&quot;: (&quot;DK&quot;, &quot;Kopenhamn&quot;), &quot;.HE&quot;: (&quot;FI&quot;, &quot;Helsingfors&quot;)}
 KEEP_DAYS = 420          # handelsdagar som sparas (rackar for 12 man momentum + 27 veckors signalhistorik)
 FUND_CACHE = Path(__file__).with_name(&quot;fund_cache.json&quot;)
 FUND_MAX_AGE_DAYS = 6    # bolagsinfo/rapporter hamtas om hogst en gang i veckan
@@ -440,15 +457,31 @@ def statements(tk, quarterly):
     return out
 
 
-def earnings_dates(tk):
+def earnings_info(tk):
+    &quot;&quot;&quot;(tidigare rapportdatum, nasta rapportdatum eller None)&quot;&quot;&quot;
+    past, nxt = [], None
     try:
         ed = tk.get_earnings_dates(limit=24)
-        if ed is None or ed.empty:
-            return []
-        today = pd.Timestamp.now(tz=ed.index.tz)
-        return sorted({d.strftime(&quot;%Y-%m-%d&quot;) for d in ed.index if d &lt;= today})
+        if ed is not None and not ed.empty:
+            today = pd.Timestamp.now(tz=ed.index.tz)
+            past = sorted({d.strftime(&quot;%Y-%m-%d&quot;) for d in ed.index if d &lt;= today})
+            fut = sorted(d for d in ed.index if d &gt; today)
+            nxt = fut[0].strftime(&quot;%Y-%m-%d&quot;) if fut else None
     except Exception:
-        return []
+        pass
+    if not nxt:
+        try:
+            cal = tk.calendar or {}
+            ds = cal.get(&quot;Earnings Date&quot;) or []
+            fut = sorted(str(d)[:10] for d in ds if str(d)[:10] &gt; date.today().isoformat())
+            nxt = fut[0] if fut else None
+        except Exception:
+            pass
+    return past, nxt
+
+
+def earnings_dates(tk):
+    return earnings_info(tk)[0]
 
 
 def attach_publish_dates(periods, edates, lag):
@@ -576,7 +609,12 @@ def fetch_company(t, fx, fi):
     r_trade = fx.get(cur, 1.0)
     suf = next((s for s in SUFFIX if t.endswith(s)), None)
     country, exch = SUFFIX.get(suf, (&quot;?&quot;, &quot;?&quot;))
-    edates = earnings_dates(tk)
+    edates, nxt = earnings_info(tk)
+    exd = info.get(&quot;exDividendDate&quot;)
+    try:
+        exd = datetime.utcfromtimestamp(int(exd)).strftime(&quot;%Y-%m-%d&quot;) if exd else None
+    except Exception:
+        exd = None
     debt, cash = info.get(&quot;totalDebt&quot;), info.get(&quot;totalCash&quot;)
     key = norm_name(info.get(&quot;longName&quot;) or info.get(&quot;shortName&quot;) or t)
     if country == &quot;SE&quot;:
@@ -594,7 +632,7 @@ def fetch_company(t, fx, fi):
         &quot;nd&quot;: num((debt or 0) - (cash or 0)) if (debt is not None or cash is not None) else None,
         &quot;q&quot;: attach_publish_dates(statements(tk, True), edates, 45),
         &quot;y&quot;: attach_publish_dates(statements(tk, False), edates, 75),
-        &quot;er&quot;: edates, &quot;ins&quot;: ins, &quot;nk&quot;: key,
+        &quot;er&quot;: edates, &quot;ins&quot;: ins, &quot;nk&quot;: key, &quot;nx&quot;: nxt, &quot;exd&quot;: exd,
     }
 
 
@@ -708,6 +746,8 @@ const Engine = (() => {
     DIST_K: 2.1, REPORT_LAG_Q: 45, REPORT_LAG_Y: 75, USE_REPORT_DATES: true, INSIDER_WINDOW_DAYS: 180,
     MACRO_PUB_LAG_MONTHS: 2, MACRO_PHASE: "auto", GRADE_CUTS: [2.0, 2.6, 3.2, 3.7], BUY_GRADE: 4, SELL_GRADE: 2,
     TRAIL_ATR: 3.0, LOWBETA_W: 0.20, PEAD_WINDOW: 63, MIN_HISTORY: 300,
+    MARKET_FILTER: "halvera", MKT_SMA: 200, MKT_BREADTH_MIN: 0.40, MIN_TURNOVER_SEK: 1e6, BREAKOUT_VOL: 1.5,
+    CAPITAL_SEK: 500000, RISK_PER_TRADE: 0.01, MAX_POSITIONS: 20, REPORT_WARN_DAYS: 7,
     TECH_W: { trend: 0.30, mom: 0.15, dist: 0.15, sr: 0.15, form: 0.15, candle: 0.10 },
     FUND_W: { growth: 0.3825, margin: 0.2975, insider: 0.17, pead: 0.15 },
     VAL_W: { evebit: 0.45, pe: 0.30, ps: 0.25 },
@@ -875,6 +915,9 @@ const Engine = (() => {
   }
 
   // ---------- teknik
+  function volRatio(s, k) { // högsta volym senaste 5 dagarna mot snittet de 20 dagarna före
+    if (k < 26) return 1; const a = Math.max(...s.v.slice(k - 4, k + 1).map(x => x || 0)); const b = mean(s.v.slice(k - 25, k - 5).map(x => x || 0)); return b > 0 ? a / b : 1;
+  }
   function techScores(s, k, cfg) {
     const c = s.c, h = s.h, l = s.l, o = s.o, sm = s.sma, A = s.atr[k], ck = c[k], out = {};
     const n = cfg.SMA_CONFIRM_DAYS;
@@ -905,7 +948,7 @@ const Engine = (() => {
     else {
       const brk = H.find(p => ck > p[1] && recent.some(x => x <= p[1])), brd = L.find(p => ck < p[1] && recent.some(x => x >= p[1]));
       let v = 3, why = "Varken nära stöd eller motstånd";
-      if (brk) { v = 5; why = `Utbrott över motstånd ${fmt(brk[1], 2)} senaste 5 dagarna`; }
+      if (brk) { const vr = volRatio(s, k); if (vr >= cfg.BREAKOUT_VOL) { v = 5; why = `Utbrott över motstånd ${fmt(brk[1], 2)} senaste 5 dagarna, volym ${fmt(vr)}× normalt`; } else { v = 4; why = `Utbrott över motstånd ${fmt(brk[1], 2)} men utan volymbekräftelse (${fmt(vr)}× normalt)`; } }
       else if (brd) { v = 1; why = `Brott under stöd ${fmt(brd[1], 2)}`; }
       else if (!resAbove.length) { v = 4.5; why = "Inget motstånd ovanför – fritt fält"; }
       else if (sup != null && ck - sup <= 1.5 * A) { v = 4; why = `${fmt((ck - sup) / A)} ATR över stöd ${fmt(sup, 2)}`; }
@@ -922,7 +965,7 @@ const Engine = (() => {
         if (A > 0 && Math.abs(h2[1] - h1[1]) <= A) { const mid = L.filter(p => p[0] > h1[0] && p[0] < h2[0]); if (mid.length) { const neck = Math.min(...mid.map(p => p[1]));
           if (ck < neck && c.slice(Math.max(0, k - 10), k).some(x => x >= neck)) { v--; why.push("dubbeltopp med brott"); } } } }
       if (k > 41 && A > 0) { const bh = Math.max(...h.slice(k - 40, k)), bl = Math.min(...l.slice(k - 40, k));
-        if (bh - bl < 8 * A) { if (ck > bh) { v++; why.push("utbrott ur smal bas"); } else if (ck < bl) { v--; why.push("brott nedåt ur smal bas"); } } }
+        if (bh - bl < 8 * A) { if (ck > bh) { if (volRatio(s, k) >= cfg.BREAKOUT_VOL) { v++; why.push("utbrott ur smal bas med volym"); } else why.push("utbrott ur smal bas utan volym (räknas inte)"); } else if (ck < bl) { v--; why.push("brott nedåt ur smal bas"); } } }
       out.form = { v: clamp(v, 1, 5), why: why.length ? why.join(", ") : "Ingen formation (start 3)" }; }
     // candlesticks
     { let res2 = { v: 3, why: "Ingen vändningscandle senaste 3 dagarna" };
@@ -970,7 +1013,10 @@ const Engine = (() => {
       const mcapSek = mcapT != null ? mcapT * toSek : null;
       if (cfg.MIN_MCAP_SEK > 0 && (mcapSek == null || mcapSek < cfg.MIN_MCAP_SEK)) continue;
       if (cfg.MAX_MCAP_SEK > 0 && (mcapSek == null || mcapSek >= cfg.MAX_MCAP_SEK)) continue;
-      const r = { s, k, ds, price: s.c[k], mcapSek, hist: k + 1 };
+      const fxs = s.mcap_sek && s.mcap ? s.mcap_sek / s.mcap : ((ctx.data.fx || {})[s.cur] || 1);
+      let to = 0, tn = 0; for (let j = Math.max(0, k - 19); j <= k; j++) { to += (s.c[j] || 0) * (s.v[j] || 0); tn++; }
+      const turnover = tn ? to / tn * fxs : 0;
+      const r = { s, k, ds, price: s.c[k], mcapSek, hist: k + 1, fxs, turnover, liquid: !(cfg.MIN_TURNOVER_SEK > 0) || turnover >= cfg.MIN_TURNOVER_SEK };
       r.tech = techScores(s, k, cfg);
       r.beta = lowbetaRaw(s, k, ctx);
       r.fund = { growth: growthScore(s, ds, cfg), margin: marginScore(s, ds, cfg), insider: insiderScore(s, ds, cfg, mcapSek), pead: peadScore(s, k, ds, ctx, cfg) };
@@ -1017,12 +1063,24 @@ const Engine = (() => {
     if (cfg.METHOD === "M3") { const p = pctRank(rows.map(r => r.comp)); rows.forEach((r, i) => { r.pct = p[i]; r.score = 1 + 9 * p[i]; r.grade = p[i] > 0.8 ? 5 : p[i] > 0.6 ? 4 : p[i] > 0.4 ? 3 : p[i] > 0.2 ? 2 : 1; }); }
     else { const G = cfg.GRADE_CUTS; rows.forEach(r => { r.grade = r.comp < G[0] ? 1 : r.comp < G[1] ? 2 : r.comp < G[2] ? 3 : r.comp < G[3] ? 4 : 5;
       if (cfg.METHOD === "M2" && r.tech.confirmed) r.grade = Math.min(r.grade, 2); r.score = clamp(1 + (r.comp - 1) * 9 / 4, 1, 10); }); }
+    // marknadsklimat: likaviktat index mot sitt snitt + andel bolag över SMA
+    const market = (() => { const n = cfg.MKT_SMA, ci = ctx.cumIdx; let idxAbove = null, smaI = null;
+      if (T >= n) { let sm = 0; for (let j = T - n + 1; j <= T; j++) sm += ci[j]; smaI = sm / n; idxAbove = ci[T] > smaI; }
+      const valid = rows.filter(r => isFinite(r.s.sma[r.k])), breadth = valid.length ? valid.filter(r => r.price > r.s.sma[r.k]).length / valid.length : null;
+      const bad = (idxAbove === false ? 1 : 0) + (breadth != null && breadth < cfg.MKT_BREADTH_MIN ? 1 : 0);
+      return { idxAbove, idxDist: smaI ? ci[T] / smaI - 1 : null, breadth, regime: bad === 2 ? "risk-off" : bad === 1 ? "försiktig" : "risk-on" }; })();
     for (const r of rows) {
       const above = isFinite(r.s.sma[r.k]) && r.price > r.s.sma[r.k], good = r.grade >= cfg.BUY_GRADE;
       r.signal = r.tech.confirmed ? "SÄLJ/UNDVIK" : good && above && r.tech.distAtr > 4 * cfg.DIST_K ? "KÖP VID REKYL" : good && above ? "KÖP" : good ? "BEVAKA" : r.grade <= cfg.SELL_GRADE ? "SÄLJ" : "BEHÅLL/NEUTRAL";
+      if (BUYISH.has(r.signal) && !r.liquid) { r.signal = "BEVAKA"; r.blocked = "likviditet"; }
+      else if (BUYISH.has(r.signal) && market.regime === "risk-off" && cfg.MARKET_FILTER === "stopp") { r.signal = "BEVAKA"; r.blocked = "marknad"; }
       r.stopSma = r.s.sma[r.k] * (1 - cfg.SMA_CONFIRM_BUFFER); r.stopTrail = r.price - cfg.TRAIL_ATR * r.s.atr[r.k];
+      const res = r.tech.levels.res, risk = r.price - r.stopTrail;
+      r.rr = res != null && risk > 0 ? (res - r.price) / risk : null; r.free = res == null;
+      if (risk > 0) { const byRisk = Math.floor(cfg.CAPITAL_SEK * cfg.RISK_PER_TRADE / (risk * r.fxs)), byCap = Math.floor(cfg.CAPITAL_SEK / cfg.MAX_POSITIONS / (r.price * r.fxs)), sh = Math.max(0, Math.min(byRisk, byCap));
+        r.size = { shares: sh, sek: sh * r.price * r.fxs, riskSek: sh * risk * r.fxs, capped: byCap < byRisk }; }
     }
-    return { ds, T, macro, rows };
+    return { ds, T, macro, market, rows };
   }
 
   // ---------- full körning: idag + 26 veckor bakåt för signalens ålder
@@ -1049,6 +1107,12 @@ const Engine = (() => {
     if (r.val.miss) w.push("Värderingsnyckeltal saknas: värderingspelaren är neutral 3.");
     if (!(r.s.er || []).length) w.push(`Rapportdatum saknas: schablonen ${cfg.REPORT_LAG_Q}/${cfg.REPORT_LAG_Y} dagar används och rapportreaktionen blir 3.`);
     if (r.signal === "KÖP VID REKYL") w.push("Överextenderad: vänta på en rekyl mot SMA innan köp.");
+    if (r.blocked === "likviditet") w.push(`Låg likviditet: omsättning ca ${fmt(r.turnover / 1e6, 2)} Mkr/dag (gräns ${fmt(cfg.MIN_TURNOVER_SEK / 1e6, 1)} Mkr). Köpsignalen är spärrad.`);
+    else if (!r.liquid) w.push(`Låg likviditet: omsättning ca ${fmt(r.turnover / 1e6, 2)} Mkr/dag. Räkna med stor spread.`);
+    if (r.blocked === "marknad") w.push("Marknaden är i risk-off: köpsignalen är spärrad av marknadsfiltret.");
+    const days = d => d ? dnum(d) - dnum(r.ds) : null;
+    if (r.s.nx && days(r.s.nx) >= 0 && days(r.s.nx) <= cfg.REPORT_WARN_DAYS) w.push(`Rapport ${r.s.nx} (om ${days(r.s.nx)} dagar): kursen kan röra sig kraftigt. Överväg att vänta med köp.`);
+    if (r.s.exd && days(r.s.exd) >= 0 && days(r.s.exd) <= cfg.REPORT_WARN_DAYS) w.push(`Utdelning: x-dag ${r.s.exd} (om ${days(r.s.exd)} dagar). Kursen sjunker med utdelningen den dagen.`);
     return w;
   }
 
@@ -1059,7 +1123,7 @@ const Engine = (() => {
     const nD = dates.length, mkt = [0]; for (let i = 1; i < nD; i++) mkt.push(0.0006 + 0.008 * nrm());
     const secs = Object.keys(YAHOO_SECTOR), pre = ["Norrsken", "Fjällvik", "Havbris", "Granlund", "Ljusberg", "Solvind", "Kustlinje", "Älvdal", "Björkö", "Isfjord", "Stenhamn", "Vinterö", "Tallmo", "Sjöberga", "Myrhult", "Gråsten", "Lövnäs", "Rimfrost", "Klippan", "Dimvik", "Ekholm", "Hagby", "Ravnsborg", "Lahti Nord", "Vesterhav", "Saltfjell", "Ostra Kaj", "Ängsö", "Torvik", "Kvarnby"];
     const suf = { "Technology": "Systems", "Consumer Cyclical": "Retail", "Communication Services": "Media", "Industrials": "Industri", "Financial Services": "Finans", "Real Estate": "Fastigheter", "Basic Materials": "Metall", "Energy": "Energi", "Healthcare": "Medical", "Consumer Defensive": "Livs", "Utilities": "Kraft" };
-    const ctry = [["SE", "Stockholm", ".ST", "SEK", 1], ["SE", "Stockholm", ".ST", "SEK", 1], ["NO", "Oslo", ".OL", "NOK", 0.95]];
+    const ctry = [["SE", "Stockholm", ".ST", "SEK", 1], ["SE", "Stockholm", ".ST", "SEK", 1], ["NO", "Oslo", ".OL", "NOK", 0.95], ["DK", "Köpenhamn", ".CO", "DKK", 1.6], ["FI", "Helsingfors", ".HE", "EUR", 11.4]];
     const stocks = [];
     for (let n = 0; n < 150; n++) {
       const sec = secs[n % secs.length], cc = ctry[Math.floor(rnd() * ctry.length)], name = `${pre[n % pre.length]} ${suf[sec]}${n >= pre.length ? " " + "BCDEFG"[Math.floor(n / pre.length) - 1] : ""}`;
@@ -1073,14 +1137,14 @@ const Engine = (() => {
         if (pi >= 0) { jump = surpr[pi] * vol * 3; vm = 2 + Math.abs(surpr[pi]) * 1.5; }
         const r = (i < sw ? mu1 : mu2) + beta * mkt[i] + vol * nrm() + jump, op = p * (1 + vol * 0.3 * nrm()); p = Math.max(1, p * (1 + r));
         const hi = Math.max(op, p) * (1 + Math.abs(nrm()) * vol * 0.5), lo = Math.min(op, p) * (1 - Math.abs(nrm()) * vol * 0.5);
-        o.push(+op.toFixed(3)); h.push(+hi.toFixed(3)); l.push(+lo.toFixed(3)); c.push(+p.toFixed(3)); v.push(Math.round(5e4 * Math.exp(nrm() * 0.4) * vm));
+        o.push(+op.toFixed(3)); h.push(+hi.toFixed(3)); l.push(+lo.toFixed(3)); c.push(+p.toFixed(3)); v.push(Math.round((n % 7 === 6 ? 300 : 5e4) * Math.exp(nrm() * 0.4) * vm));
       }
       const sh = Math.round((Math.exp(18 + rnd() * 7)) / (p * cc[4]));
       let rev = 200e6 + rnd() * 5e9; const g = nrm() * 0.04 + 0.015, mg = sec === "Real Estate" ? 0.45 : 0.04 + rnd() * 0.2, mgTr = nrm() * 0.004, mgNoise = rnd() * 0.03;
       const q = pubs.map((x, i) => { rev *= 1 + g + nrm() * 0.03; const m = mg + mgTr * i + nrm() * mgNoise; return [x[0], Math.round(rev / 4), Math.round(rev / 4 * m), Math.round(rev / 4 * m * 0.75), x[1]]; });
       const ins = []; if (cc[0] === "SE") { const k = Math.floor(rnd() * 6); for (let j = 0; j < k; j++) { const d = dates[Math.floor(nD - 1 - rnd() * 250)]; const buy = rnd() < 0.55; ins.push([d, (buy ? 1 : -1) * Math.round(2e5 + rnd() * 4e6), buy]); } }
       stocks.push({ t: (name.replace(/[^A-Za-zÅÄÖåäö]/g, "").slice(0, 5).toUpperCase()) + n + cc[2], n: name, c: cc[0], x: cc[1], sec: n % 29 === 5 ? "" : sec, cur: cc[3], fcur: cc[3], fx: 1,
-        mcap: sh * p, mcap_sek: sh * p * cc[4], sh, nd: Math.round((nrm() * 0.5 + 0.3) * rev * (sec === "Real Estate" ? 6 : 1)), q, y: [], er: n % 17 === 3 ? [] : pubs.map(x => x[1]), ins,
+        mcap: sh * p, mcap_sek: sh * p * cc[4], sh, nd: Math.round((nrm() * 0.5 + 0.3) * rev * (sec === "Real Estate" ? 6 : 1)), q, y: [], er: n % 17 === 3 ? [] : pubs.map(x => x[1]), ins, nx: n % 9 === 2 ? addDays(dates[nD - 1], 2 + n % 5) : null, exd: n % 23 === 4 ? addDays(dates[nD - 1], 3) : null,
         s0: start, di: c.map((_, i) => i), o, h, l, cl: c, v });
     }
     const mk = (id, base, f) => { const obs = []; let x = base; for (let m = 0; m < 143; m++) { x *= 1 + f(m); obs.push([`${2015 + Math.floor(m / 12)}-${String(m % 12 + 1).padStart(2, "0")}`, +x.toFixed(3)]); } return { id, obs }; };
@@ -1104,7 +1168,7 @@ const SCOL = { "KÖP": "--grn", "KÖP VID REKYL": "--blu", "BEVAKA": "--amb", "B
 const cls = s => "s-" + s.replace(/[^A-ZÅÄÖ]/g, "");
 const sigColor = s => s === "SÄLJ/UNDVIK" ? "#7a0018" : s === "BEHÅLL/NEUTRAL" ? "#8a8a8a" : `var(${SCOL[s]})`;
 const clone = o => JSON.parse(JSON.stringify(o));
-const ORIG = Object.assign(clone(Engine.DEFAULTS), { RSI_MODE: "mom12_1", USE_REPORT_DATES: false, FUND_W: { growth: 0.45, margin: 0.35, insider: 0.20, pead: 0 } });
+const ORIG = Object.assign(clone(Engine.DEFAULTS), { RSI_MODE: "mom12_1", USE_REPORT_DATES: false, MARKET_FILTER: "av", MIN_TURNOVER_SEK: 0, BREAKOUT_VOL: 0, FUND_W: { growth: 0.45, margin: 0.35, insider: 0.20, pead: 0 } });
 let cfg = clone(Engine.DEFAULTS), ctx = null, res = null, data = null, isDemo = false;
 const st = { sort: "score", dir: -1, sigOff: new Set(), limit: 100, pick: null };
 try { const s = JSON.parse(localStorage.getItem("ns-cfg") || "null"); if (s) cfg = Object.assign(clone(Engine.DEFAULTS), s); } catch (e) {}
@@ -1138,10 +1202,13 @@ function renderTop() {
   $("#kpis").innerHTML = [
     [ph, m.manual ? "Makrofas (manuellt vald)" : `Makrofas · tillväxt ${F(m.gz, 2)} · inflation ${F(m.iz, 2)}`],
     [n("KÖP"), "Köpsignaler"], [n("KÖP VID REKYL") + n("BEVAKA"), "Rekyl + bevaka"], [n("SÄLJ") + n("SÄLJ/UNDVIK"), "Sälj + undvik"],
+    [{ "risk-on": "Risk-on", "försiktig": "Försiktig", "risk-off": "Risk-off" }[res.market.regime], `Marknad · index ${res.market.idxAbove == null ? "?" : res.market.idxAbove ? "över" : "under"} SMA${cfg.MKT_SMA} · ${F((res.market.breadth || 0) * 100, 0)} % av bolagen över SMA${cfg.SMA_TREND}`],
     [{ M1: "M1 Likavikt", M2: "M2 Teknikspärr", M3: "M3 Kvintil" }[cfg.METHOD], "Metod"],
   ].map(([b, s]) => `<div class="kpi"><b class="wide">${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
   const gw = [];
   if (cfg.METHOD === "M3") gw.push("M3 Kvintil ger alltid köpbetyg till de bästa 40 % av bolagen, oavsett marknadsläge. I ett fallande marknad är det SMA90-regeln som skyddar.");
+  if (res.market.regime === "risk-off") gw.unshift(cfg.MARKET_FILTER === "stopp" ? "Marknaden är i risk-off: marknadsfiltret spärrar alla nya köp tills läget vänder." : cfg.MARKET_FILTER === "halvera" ? "Marknaden är i risk-off: köp högst hälften så många nya aktier som du har lediga platser." : "Marknaden är i risk-off (index under sitt snitt och få bolag i upptrend). Marknadsfiltret är avstängt.");
+  else if (res.market.regime === "försiktig") gw.unshift("Marknaden är försiktig: antingen ligger index under sitt snitt eller så är få bolag i upptrend. Inga spärrar, men var selektiv.");
   if (!isDemo && ageDays > 3) gw.push(`Datafilen är ${ageDays} dagar gammal. Kör hamta_data.py igen för aktuella signaler.`);
   for (const k in m.sig) { const s = m.sig[k]; const lbl = { g_us: "Tillväxt USA", g_se: "Tillväxt Sverige", i_us: "Inflation USA", i_se: "Inflation Sverige" }[k];
     if (!s) gw.push(`${lbl}: makroserien saknas eller är för kort och används inte.`); else if (s.stale) gw.push(`${lbl} (${s.id}) slutar ${s.last} och räknas inte, eftersom den är äldre än 6 månader.`); }
@@ -1153,10 +1220,11 @@ function renderTop() {
 }
 
 // ---------- lista
-const keyOf = { name: r => r.s.n.toLowerCase(), signal: r => SIGS.indexOf(r.signal), score: r => r.score, tech: r => r.pillars.tech, macro: r => r.pillars.macro, fund: r => r.pillars.fund, val: r => r.pillars.val, lb: r => r.lowbeta.v, age: r => r.age, dist: r => r.tech.distAtr ?? -99, price: r => r.price, warn: r => r.warn.length };
+const soon = r => { if (!r.s.nx) return false; const d = Engine.dnum(r.s.nx) - Engine.dnum(r.ds); return d >= 0 && d <= cfg.REPORT_WARN_DAYS; };
+const keyOf = { name: r => r.s.n.toLowerCase(), signal: r => SIGS.indexOf(r.signal), score: r => r.score, tech: r => r.pillars.tech, macro: r => r.pillars.macro, fund: r => r.pillars.fund, val: r => r.pillars.val, lb: r => r.lowbeta.v, age: r => r.age, dist: r => r.tech.distAtr ?? -99, price: r => r.price, warn: r => r.warn.length, rr: r => r.free ? 99 : (r.rr ?? -1) };
 function filtered() {
-  const q = $("#q").value.trim().toLowerCase(), land = $("#fLand").value, sec = $("#fSec").value, min = +$("#fMin").value, fresh = $("#fFresh").checked;
-  return res.rows.filter(r => !st.sigOff.has(r.signal) && (!q || r.s.n.toLowerCase().includes(q) || r.s.t.toLowerCase().includes(q)) && (!land || r.s.c === land) && (!sec || (r.s.sector || "Okänd") === sec) && r.score >= min && (!fresh || r.age >= 5));
+  const q = $("#q").value.trim().toLowerCase(), land = $("#fLand").value, sec = $("#fSec").value, min = +$("#fMin").value, fresh = $("#fFresh").checked, rrMin = +$("#fRR").value;
+  return res.rows.filter(r => !st.sigOff.has(r.signal) && (!q || r.s.n.toLowerCase().includes(q) || r.s.t.toLowerCase().includes(q)) && (!land || r.s.c === land) && (!sec || (r.s.sector || "Okänd") === sec) && r.score >= min && (!fresh || r.age >= 5) && (!rrMin || r.free || (r.rr != null && r.rr >= rrMin)));
 }
 function renderList() {
   res.rows.forEach(r => r.warn = Engine.warnings(r, cfg));
@@ -1168,10 +1236,10 @@ function renderList() {
   document.querySelectorAll("#tbl th").forEach(th => th.setAttribute("aria-sort", th.dataset.k === st.sort ? (st.dir > 0 ? "ascending" : "descending") : "none"));
   const mini = v => `<span class="mini"><i style="width:${(v - 1) / 4 * 100}%"></i></span>`;
   $("#tb").innerHTML = rows.slice(0, st.limit).map(r => `<tr data-t="${esc(r.s.t)}" tabindex="0">
-    <td class="nm"><b>${esc(r.s.n)}</b><small>${esc(r.s.t)} · ${esc(r.s.sector || "Okänd sektor")}</small></td>
+    <td class="nm"><b>${esc(r.s.n)}</b><small>${esc(r.s.t)} · ${esc(r.s.sector || "Okänd sektor")}${soon(r) ? ` · <span class="flag">rapport ${esc(r.s.nx.slice(5))}</span>` : ""}${!r.liquid ? ' · <span class="flag">illikvid</span>' : ""}</small></td>
     <td><span class="chip ${cls(r.signal)}">${r.signal}</span></td><td class="n sc">${F(r.score)}</td>
     <td class="n">${F(r.pillars.tech)}${mini(r.pillars.tech)}</td><td class="n">${F(r.pillars.macro, 0)}</td><td class="n">${F(r.pillars.fund)}</td><td class="n">${F(r.pillars.val)}</td><td class="n">${F(r.lowbeta.v)}</td>
-    <td class="n">${r.age || "–"}</td><td class="n">${F(r.tech.distAtr)}</td><td class="n">${F(r.price, 2)}</td><td class="n flag">${r.warn.length || ""}</td></tr>`).join("");
+    <td class="n">${r.age || "–"}</td><td class="n">${r.free ? "fritt" : F(r.rr)}</td><td class="n">${F(r.tech.distAtr)}</td><td class="n">${F(r.price, 2)}</td><td class="n flag">${r.warn.length || ""}</td></tr>`).join("");
   $("#emptyL").hidden = rows.length > 0; $("#more").hidden = rows.length <= st.limit; $("#more").textContent = `Visa fler (${rows.length - st.limit} kvar)`;
 }
 
@@ -1200,6 +1268,10 @@ function renderBolag() {
       <div><b>${F(r.stopTrail, 2)}</b><span>Trailing stop (kurs − ${F(cfg.TRAIL_ATR)} ATR)</span></div>
       <div><b>${F(s.atr[r.k], 2)}</b><span>ATR(${cfg.ATR_LEN})</span></div>
       <div><b>${F(r.tech.distAtr)}</b><span>ATR från SMA</span></div>
+      <div><b>${r.free ? "Fritt" : F(r.rr)}</b><span>Risk/reward till ${r.free ? "– (inget motstånd)" : "motstånd " + F(r.tech.levels.res, 2)}</span></div>
+      <div><b>${F(r.turnover / 1e6, 1)} Mkr</b><span>Omsättning per dag${r.liquid ? "" : " (låg)"}</span></div>
+      <div><b>${r.size ? r.size.shares + " st" : "–"}</b><span>${r.size ? `Förslag ≈ ${F(r.size.sek / 1e3, 0)} tkr, risk ${F(r.size.riskSek / 1e3, 1)} tkr${r.size.capped ? " (max 1/" + cfg.MAX_POSITIONS + " av kapitalet)" : ""}` : "Positionsstorlek"}</span></div>
+      <div><b>${esc(s.nx || "–")}</b><span>Nästa rapport${s.exd ? " · x-dag " + esc(s.exd) : ""}</span></div>
     </div>
     ${r.warn.length ? `<ul class="bw">${r.warn.map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}
     <div class="pillars">
@@ -1245,6 +1317,7 @@ function drawChart(r) {
 const FIELDS = [
   ["Metod och universum", [["METHOD", "Metod", "sel", ["M3", "M1", "M2"], "M3 relativ kvintil, M1 likavikt, M2 teknikspärr"], ["MIN_MCAP_SEK", "Minsta börsvärde, kr", "num"], ["LOWBETA_W", "Vikt låg beta (M3)", "num", null, "0,20 = 20 %"], ["BUY_GRADE", "Köpbetyg (1–5)", "num"], ["SELL_GRADE", "Säljbetyg (1–5)", "num"], ["GRADE_CUTS", "Fasta gränser M1/M2", "txt", null, "fyra tal, kommaseparerade"]]],
   ["Trend och teknik", [["SMA_TREND", "Trendsnitt, dagar", "num"], ["SMA_CONFIRM_DAYS", "Stängningar för bekräftat brott", "num"], ["SMA_CONFIRM_BUFFER", "Buffert under SMA", "num", null, "0,01 = 1 %"], ["ATR_LEN", "ATR-period", "num"], ["DIST_K", "Avståndsfaktor k (ATR)", "num"], ["SR_LOOKBACK", "Dagar för stöd/motstånd", "num"], ["PIVOT_K", "Dagar på var sida om pivå", "num"], ["RSI_MODE", "Momentumsignal", "sel", ["mom12_1", "momentum", "meanrev"], "mom12_1 standard; RSI-lägen är äldre"], ["RSI_LEN", "RSI-period", "num"], ["TRAIL_ATR", "Trailing stop, ATR", "num"]]],
+  ["Marknad, likviditet och risk", [["MARKET_FILTER", "Marknadsfilter vid risk-off", "sel", ["halvera", "stopp", "av"], "halvera = hälften så många nya köp"], ["MKT_SMA", "Indexsnitt, dagar", "num"], ["MKT_BREADTH_MIN", "Minsta andel i upptrend", "num", null, "0,40 = 40 % över SMA90"], ["MIN_TURNOVER_SEK", "Minsta omsättning, kr/dag", "num", null, "0 = av"], ["BREAKOUT_VOL", "Volymkrav vid utbrott", "num", null, "1,5 = 1,5× normal volym, 0 = av"], ["CAPITAL_SEK", "Ditt kapital, kr", "num"], ["RISK_PER_TRADE", "Risk per affär", "num", null, "0,01 = 1 % av kapitalet"], ["MAX_POSITIONS", "Max antal innehav", "num"], ["REPORT_WARN_DAYS", "Varna dagar före rapport", "num"]]],
   ["Teknikvikter", [["TECH_W.trend", "Trend", "num"], ["TECH_W.mom", "Momentum/RSI", "num"], ["TECH_W.dist", "Avstånd SMA", "num"], ["TECH_W.sr", "Stöd/motstånd", "num"], ["TECH_W.form", "Formationer", "num"], ["TECH_W.candle", "Candlesticks", "num"]]],
   ["Fundamenta och makro", [["FUND_W.growth", "Vikt tillväxt", "num"], ["FUND_W.margin", "Vikt marginal", "num"], ["FUND_W.insider", "Vikt insider", "num"], ["FUND_W.pead", "Vikt rapportreaktion", "num", null, "0 = exakt testat system"], ["PEAD_WINDOW", "Rapportreaktion gäller, handelsdagar", "num"], ["USE_REPORT_DATES", "Faktiska rapportdatum", "sel", ["true", "false"]], ["REPORT_LAG_Q", "Schablon kvartal, dagar", "num"], ["REPORT_LAG_Y", "Schablon helår, dagar", "num"], ["INSIDER_WINDOW_DAYS", "Insiderfönster, dagar", "num"], ["MACRO_PUB_LAG_MONTHS", "Makroförskjutning, mån", "num"], ["MACRO_PHASE", "Makrofas", "sel", ["auto", ...Engine.PHASES]]]],
 ];
@@ -1291,7 +1364,7 @@ function renderResults() {
       <div class="lg"><span><i style="background:var(--red)"></i>Strategi</span><span><i style="background:var(--mut)"></i>Likaviktat index, samma bolag</span><span>Logaritmisk skala, start 500 000 kr</span></div>
       <div class="scroll" style="margin-top:16px"><table class="rt"><thead><tr><th></th><th class="n" colspan="3">Hela perioden</th><th class="n" colspan="3">2010–2018</th><th class="n" colspan="3">2019–idag</th></tr>
         <tr><th></th>${"<th class='n'>Per år</th><th class='n'>Sharpe</th><th class='n'>Maxfall</th>".repeat(3)}</tr></thead><tbody>${row("Strategi", run.strat)}${row("Index", run.bench)}</tbody></table></div>
-      <p class="status">Avslutade affärer: ${run.trades.all ? `${run.trades.all.n} st, ${F(run.trades.all.win * 100, 0)} % med vinst, snitt ${P(run.trades.all.avg)} per affär, innehavstid i snitt ${F(run.trades.all.days, 0)} handelsdagar` : "–"}.</p>
+      <p class="status">Risk-off ${F((run.riskOff || 0) * 100, 0)} % av veckorna. Avslutade affärer: ${run.trades.all ? `${run.trades.all.n} st, ${F(run.trades.all.win * 100, 0)} % med vinst, snitt ${P(run.trades.all.avg)} per affär, innehavstid i snitt ${F(run.trades.all.days, 0)} handelsdagar` : "–"}.</p>
       <h3>Alla varianter (2019–idag)</h3>
       <div class="scroll"><table class="rt"><thead><tr><th>Variant</th><th>Bolag</th><th class="n">Per år</th><th class="n">Index</th><th class="n">Över index</th><th class="n">Sharpe</th><th class="n">Maxfall</th><th class="n">Kostn./år</th></tr></thead><tbody>
         ${BT.runs.map(r => { const s = r.strat.oos, x = r.bench.oos; const ex = s && x ? s.cagr - x.cagr : null; return `<tr><td>${esc(r.cfg)}</td><td>${esc(r.uni)}</td><td class="n">${P(s && s.cagr)}</td><td class="n">${P(x && x.cagr)}</td><td class="n ${pc(ex)}">${P(ex)}</td><td class="n">${F(s && s.sharpe, 2)}</td><td class="n">${P(s && s.maxdd, 0)}</td><td class="n">${P(r.costPerYear).replace("+", "")}</td></tr>`; }).join("")}</tbody></table></div>
@@ -1354,7 +1427,7 @@ function show() { const v = VIEWS.includes(location.hash.slice(1)) ? location.ha
 document.querySelectorAll(".tab").forEach(t => t.onclick = () => { location.hash = t.dataset.v; });
 window.addEventListener("hashchange", show);
 document.querySelectorAll("#tbl th").forEach(th => { th.tabIndex = 0; th.onclick = th.onkeydown = e => { if (e.type === "keydown" && e.key !== "Enter") return; const k = th.dataset.k; st.dir = st.sort === k ? -st.dir : (k === "name" || k === "signal" ? 1 : -1); st.sort = k; renderList(); }; });
-["#q", "#fLand", "#fSec", "#fMin", "#fFresh"].forEach(s => $(s).addEventListener("input", () => { st.limit = 100; renderList(); }));
+["#q", "#fLand", "#fSec", "#fMin", "#fRR", "#fFresh"].forEach(s => $(s).addEventListener("input", () => { st.limit = 100; renderList(); }));
 $("#dist").onclick = e => { const b = e.target.closest("button"); if (!b) return; const s = b.dataset.s; st.sigOff.has(s) ? st.sigOff.delete(s) : st.sigOff.add(s); renderList(); };
 const open = t => { st.pick = t; try { localStorage.setItem("ns-pick", t); } catch (e) {} location.hash = "bolag"; show(); scrollTo(0, 0); };
 $("#tb").onclick = e => { const tr = e.target.closest("tr"); if (tr) open(tr.dataset.t); };
@@ -1363,7 +1436,7 @@ $("#pickSel").onchange = e => { st.pick = e.target.value; try { localStorage.set
 $("#more").onclick = () => { st.limit += 200; renderList(); };
 $("#apply").onclick = applySettings;
 $("#reset").onclick = () => { cfg = clone(Engine.DEFAULTS); renderSettings(); applySettings(); };
-$("#orig").onclick = () => { cfg = clone(ORIG); renderSettings(); applySettings(); $("#setMsg").textContent = "Exakt det backtestade systemet: ingen rapportreaktion, schablon 45/75 dagar."; };
+$("#orig").onclick = () => { cfg = clone(ORIG); renderSettings(); applySettings(); $("#setMsg").textContent = "Ursprungliga systemet: inga marknads-, likviditets- eller volymfilter, ingen rapportreaktion, schablon 45/75 dagar."; };
 $("#copy").onclick = async () => { try { await navigator.clipboard.writeText($("#script").textContent); $("#copy").textContent = "Kopierat"; } catch (e) { const r = document.createRange(); r.selectNodeContents($("#script")); getSelection().removeAllRanges(); getSelection().addRange(r); $("#copy").textContent = "Markerat – tryck Ctrl/Cmd+C"; } };
 $("#demoBtn").onclick = () => { useData(Engine.demo(), true); };
 async function readFile(f) {
